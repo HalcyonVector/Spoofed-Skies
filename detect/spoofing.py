@@ -61,6 +61,24 @@ def is_jet(actype) -> bool:
     return isinstance(actype, str) and bool(JET_TYPES.match(actype))
 
 
+# ADS-B emitter categories: A3 large, A4 B757-class, A5 heavy are always jets or
+# fast turboprops that cannot fly this slowly at altitude. A2 (small) and A6 (high
+# performance) mix jets with turboprops, so they still need a jet type. A0 means
+# "no information". Everything else (light, rotorcraft, gliders, UAV) is excluded.
+FAST_CATEGORIES = {"A3", "A4", "A5"}
+TYPE_CHECK_CATEGORIES = {"A2", "A6", "A0"}
+
+
+def fast_aircraft(actype, category) -> bool:
+    """Can this aircraft not fly under SLOW_MAX_GS at altitude? Category first, type as fallback."""
+    if isinstance(category, str):
+        if category in FAST_CATEGORIES:
+            return True
+        if category not in TYPE_CHECK_CATEGORIES:
+            return False
+    return is_jet(actype)
+
+
 def _airborne_gnss(points: pd.DataFrame) -> pd.DataFrame:
     p = points[(~points["ground"]) & points["src"].isin(GNSS_SOURCES)]
     return p.sort_values(["hex", "ts"], kind="stable").reset_index(drop=True)
@@ -205,7 +223,7 @@ def entries(points: pd.DataFrame, feats: pd.DataFrame | None = None) -> pd.DataF
         key = set(zip(j["hex"], j["ts"]))
         s = s[[(h, t) not in key for h, t in zip(s["hex"], s["ts"])]]
     parts = [j, s]
-    if points is not None and "actype" in points:
+    if points is not None and ("actype" in points or "category" in points):
         parts.append(slow_runs(points).assign(kind="slow"))
     parts = [x for x in parts if not x.empty]
     e = pd.concat(parts, ignore_index=True) if parts else j.iloc[0:0]
@@ -224,7 +242,10 @@ def slow_runs(points: pd.DataFrame) -> pd.DataFrame:
     cols = ["jump_id", "hex", "ts", "from_lat", "from_lon", "lat", "lon", "alt_baro", "gs",
             "dist_km", "implied_kt", "nic_before", "nic_after", "dwell_fixes", "dwell_s", "frozen"]
     p = points[(~points["ground"]) & points["src"].isin(GNSS_SOURCES)]
-    p = p[p["actype"].map(is_jet)].sort_values(["hex", "ts"], kind="stable").reset_index(drop=True)
+    cat = p["category"] if "category" in p else pd.Series(None, index=p.index, dtype=object)
+    typ = p["actype"] if "actype" in p else pd.Series(None, index=p.index, dtype=object)
+    fast = [fast_aircraft(t, c) for t, c in zip(typ, cat)]
+    p = p[np.asarray(fast, dtype=bool)].sort_values(["hex", "ts"], kind="stable").reset_index(drop=True)
     if p.empty:
         return pd.DataFrame(columns=cols)
     # a fix without a speed does not break a run: carry the last speed forward a little

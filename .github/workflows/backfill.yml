@@ -15,6 +15,10 @@ on:
       max_days:
         description: Days per run (matrix size, at most 256)
         default: "20"
+      redo:
+        description: Reprocess days that are already stored (e.g. after a parser change)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -40,9 +44,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # every data-YYYY-MM release's asset names = the manifest of finished days
-          gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^data-' | while read t; do
-            gh release view "$t" --json assets -q '.assets[].name'
-          done > done.txt || true
+          if [ "${{ inputs.redo }}" = "true" ]; then
+            : > done.txt
+          else
+            gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^data-' | while read t; do
+              gh release view "$t" --json assets -q '.assets[].name'
+            done > done.txt || true
+          fi
           if [ -n "${{ inputs.list }}" ]; then
             ARGS="--list ${{ inputs.list }}"
           else

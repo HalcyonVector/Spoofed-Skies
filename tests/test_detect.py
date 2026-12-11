@@ -103,3 +103,23 @@ def test_slow_light_aircraft_are_ignored():
     df["actype"] = "DA40"
     df["gs"] = 95.0
     assert spoofing.slow_runs(df).empty
+
+
+def test_category_decides_before_type():
+    from detect.spoofing import fast_aircraft
+    assert fast_aircraft(None, "A5")          # heavy with unknown type counts
+    assert fast_aircraft("A20N", "A3")
+    assert not fast_aircraft("A20N", "A7")    # category says rotorcraft: trust it
+    assert not fast_aircraft(None, "A1")
+    assert fast_aircraft("C56X", "A2")        # small: needs a jet type
+    assert not fast_aircraft("AT76", "A2")
+    assert fast_aircraft("A21N", None)        # files without the column fall back to type
+    assert not fast_aircraft(None, None)
+
+
+def test_unknown_type_heavy_is_caught_by_category():
+    df = synthetic.clean_tracks(n_aircraft=4, minutes=5, seed=13)
+    df["actype"] = None
+    df["category"] = "A5"
+    df["gs"] = 20.0
+    assert spoofing.slow_runs(df)["hex"].nunique() == 4

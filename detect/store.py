@@ -25,7 +25,8 @@ def load(root: Path, kind: str, start: dt.date, end: dt.date, where: str = "", c
     files = _files(Path(root), kind, start, end)
     if not files:
         raise FileNotFoundError(f"no {kind} files in {root} for {start}..{end}")
-    sql = f"SELECT {columns} FROM read_parquet({files!r}, hive_partitioning=1)"
+    # union_by_name: files written before a column existed (e.g. category) read it as NULL
+    sql = f"SELECT {columns} FROM read_parquet({files!r}, hive_partitioning=1, union_by_name=1)"
     if where:
         sql += f" WHERE {where}"
     con = duckdb.connect()

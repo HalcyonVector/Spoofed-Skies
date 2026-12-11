@@ -40,7 +40,7 @@ LON0, LON1 = geo.LON_MIN - geo.MARGIN_DEG, geo.LON_MAX + geo.MARGIN_DEG
 
 COLUMNS = [
     "ts", "hex", "reg", "actype", "lat", "lon", "alt_baro", "alt_geom", "ground",
-    "gs", "track", "vrate", "nic", "nacp", "sil", "src", "flags",
+    "gs", "track", "vrate", "nic", "nacp", "sil", "src", "flags", "category",
 ]
 SCHEMA = pa.schema([
     ("ts", pa.timestamp("ms", tz="UTC")),
@@ -60,6 +60,10 @@ SCHEMA = pa.schema([
     ("sil", pa.int8()),
     ("src", pa.string()),
     ("flags", pa.int16()),
+    # ADS-B emitter category: A1 light, A2 small, A3 large, A4 B757-class, A5 heavy,
+    # A6 high performance, A7 rotorcraft, B1-B7 gliders/UAV/etc. Added Dec 2026;
+    # files written before then lack the column.
+    ("category", pa.string()),
 ])
 BATCH_BYTES = 64 << 20  # bytes of compressed traces handed to a worker at once
 
@@ -83,7 +87,7 @@ def parse_trace(raw: bytes) -> list[tuple]:
     base = float(d.get("timestamp") or 0.0)
     hexid = d.get("icao")
     reg, actype = d.get("r"), d.get("t")
-    nic = nacp = sil = None
+    nic = nacp = sil = category = None
     out = []
     for r in trace:
         ac = r[8] if len(r) > 8 else None
@@ -91,6 +95,7 @@ def parse_trace(raw: bytes) -> list[tuple]:
             nic = ac.get("nic", nic)
             nacp = ac.get("nac_p", nacp)
             sil = ac.get("sil", sil)
+            category = ac.get("category", category)
         lat, lon = r[1], r[2]
         if lat is None or lon is None or not (LAT0 <= lat <= LAT1 and LON0 <= lon <= LON1):
             continue
@@ -105,6 +110,7 @@ def parse_trace(raw: bytes) -> list[tuple]:
             nic, nacp, sil,
             r[9] if len(r) > 9 else None,
             r[6] if isinstance(r[6], int) else 0,
+            category,
         ))
     return out
 

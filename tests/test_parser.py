@@ -38,7 +38,7 @@ def _tar(traces: dict[str, dict], gz=True) -> bytes:
 
 
 def test_carry_forward_filter_and_ground(tmp_path):
-    ac = {"type": "adsb_icao", "nic": 8, "nac_p": 9, "sil": 3}
+    ac = {"type": "adsb_icao", "nic": 8, "nac_p": 9, "sil": 3, "category": "A3"}
     traces = {
         # integrity dict appears while still outside the box and must carry into it
         "800abc": _trace("800abc", [
@@ -58,6 +58,7 @@ def test_carry_forward_filter_and_ground(tmp_path):
     df = pd.read_parquet(tmp_path / "out/points/date=2025-11-05/points.parquet")
     assert list(df["nic"]) == [8, 0, 0]
     assert list(df["nacp"]) == [9, 9, 9]
+    assert list(df["category"]) == ["A3", "A3", "A3"]  # carried forward like NIC
     assert df["ground"].tolist() == [False, False, True]
     assert pd.isna(df["alt_baro"].iloc[2])
     assert df["ts"].iloc[0] == pd.Timestamp("2025-11-05 00:00:10", tz="UTC")
