@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 import geo
@@ -72,3 +73,33 @@ def test_stationary_entries_catch_victims_that_arrive_after_a_gap():
     victims = df.loc[df["label"] == 1, "hex"].nunique()
     # every teleported victim, plus drift victims that reach the phantom and sit there
     assert jumped <= top["aircraft"] <= victims
+
+
+def test_slow_jets_on_a_moving_phantom_orbit_cluster_at_its_centre():
+    """Delhi phase 1 shape: victims trace the same 3 km orbit at ~97 kt with NIC 8."""
+    df = synthetic.clean_tracks(n_aircraft=12, minutes=30, seed=11)
+    df["actype"] = "A20N"
+    centre, r_km = (29.096, 77.606), 3.0
+    victims = df["hex"].unique()[:5]
+    for k, h in enumerate(victims):
+        sel = df.index[(df["hex"] == h) & (df["ts"] >= df["ts"].min() + pd.Timedelta(minutes=5 + k))][:60]
+        # each victim joins the orbit at a different angle, after a 3-minute gap
+        ang = np.radians(72 * k + np.arange(len(sel)) * 5 * 97 * 1.852 / 3600 / r_km * 180 / np.pi)
+        df.loc[sel, "lat"] = centre[0] + r_km / 111.2 * np.cos(ang)
+        df.loc[sel, "lon"] = centre[1] + r_km / (111.2 * np.cos(np.radians(centre[0]))) * np.sin(ang)
+        df.loc[sel, "gs"] = 97.0
+        df = df.drop(df.index[(df["hex"] == h) & (df["ts"] < df.loc[sel[0], "ts"])
+                              & (df["ts"] >= df.loc[sel[0], "ts"] - pd.Timedelta(minutes=3))])
+    e = spoofing.entries(df)
+    assert set(e.loc[e["kind"] == "slow", "hex"]) == set(victims)
+    ph = phantom.phantom_points(e)
+    top = ph.sort_values("aircraft", ascending=False).iloc[0]
+    assert top["aircraft"] == len(victims)
+    assert geo.haversine_km(top["lat"], top["lon"], *centre) < 2.5
+
+
+def test_slow_light_aircraft_are_ignored():
+    df = synthetic.clean_tracks(n_aircraft=6, minutes=10, seed=12)
+    df["actype"] = "DA40"
+    df["gs"] = 95.0
+    assert spoofing.slow_runs(df).empty

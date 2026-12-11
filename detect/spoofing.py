@@ -11,6 +11,8 @@ Outputs
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -37,6 +39,26 @@ STATION_MIN_FIXES = 4
 STATION_MIN_ALT = 1000
 STATION_MAX_GAP_S = 120.0
 ENTRY_LOOKBACK_S = 15 * 60
+
+# Too slow for altitude: a jet cannot fly level or descend at under ~110 kt ground
+# speed at altitude. Spoofers broadcast their own velocity with the false position
+# (Delhi 5 Nov 2025: ~97 kt in one phase, ~10 kt in the next; Myanmar: 20-45 kt),
+# and when the false position moves, the stationary check above misses it.
+# Light aircraft and helicopters fly this slowly for real, so only jet types count.
+SLOW_MAX_GS = 110.0
+SLOW_MIN_ALT = 2000
+SLOW_MIN_S = 10.0
+SLOW_MIN_FIXES = 2  # victims are often seen briefly; the 3-aircraft cluster rule is the guard
+JET_TYPES = re.compile(
+    r"^(A[0-9]{2}[0-9N]|A3[0-9]{2}|BCS[0-9]|B7[0-9][0-9A-Z]|B3[0-9]M|B52"
+    r"|E[0-9]{3}|E[0-9]{2}[A-Z]|E5[05]P|CRJ[0-9X]|C[0-9]{2}[A-Z]|CL[0-9]{2}|GL[0-9A-Z]{2}|GLF[0-9]"
+    r"|F2TH|F900|FA[0-9]{2}X?|FA[0-9][A-Z]|LJ[0-9]{2}|H25[A-C]|PRM1|HDJT|MD[0-9]{2}|IL[0-9]{2}"
+    r"|SU95|C17|A400|K35R|T204|T154|Y20|J328)$"
+)
+
+
+def is_jet(actype) -> bool:
+    return isinstance(actype, str) and bool(JET_TYPES.match(actype))
 
 
 def _airborne_gnss(points: pd.DataFrame) -> pd.DataFrame:
@@ -171,7 +193,8 @@ def stationary_runs(points: pd.DataFrame, feats: pd.DataFrame | None = None) -> 
 
 
 def entries(points: pd.DataFrame, feats: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Every way an aircraft can enter a spoofed position: rule jumps plus stationary runs.
+    """Every way an aircraft can enter a spoofed position: rule jumps, stationary runs
+    and (when aircraft types are known) jets flying too slowly for their altitude.
 
     A stationary run that starts at a jump landing is the same entry and is dropped.
     """
@@ -181,8 +204,52 @@ def entries(points: pd.DataFrame, feats: pd.DataFrame | None = None) -> pd.DataF
     if not j.empty and not s.empty:
         key = set(zip(j["hex"], j["ts"]))
         s = s[[(h, t) not in key for h, t in zip(s["hex"], s["ts"])]]
-    e = pd.concat([x for x in (j, s) if not x.empty], ignore_index=True) if (len(j) or len(s)) \
-        else j.iloc[0:0]
+    parts = [j, s]
+    if points is not None and "actype" in points:
+        parts.append(slow_runs(points).assign(kind="slow"))
+    parts = [x for x in parts if not x.empty]
+    e = pd.concat(parts, ignore_index=True) if parts else j.iloc[0:0]
     e = e.sort_values("ts").reset_index(drop=True)
     e["jump_id"] = np.arange(len(e))
     return e
+
+
+def slow_runs(points: pd.DataFrame) -> pd.DataFrame:
+    """Jet aircraft reporting a ground speed impossible for their altitude.
+
+    The entry point is the centroid of the run, not its first fix: victims of a
+    moving phantom (a spoofed orbit) enter it at different places on the orbit,
+    but share its centre.
+    """
+    cols = ["jump_id", "hex", "ts", "from_lat", "from_lon", "lat", "lon", "alt_baro", "gs",
+            "dist_km", "implied_kt", "nic_before", "nic_after", "dwell_fixes", "dwell_s", "frozen"]
+    p = points[(~points["ground"]) & points["src"].isin(GNSS_SOURCES)]
+    p = p[p["actype"].map(is_jet)].sort_values(["hex", "ts"], kind="stable").reset_index(drop=True)
+    if p.empty:
+        return pd.DataFrame(columns=cols)
+    # a fix without a speed does not break a run: carry the last speed forward a little
+    gs = p["gs"].astype(float).groupby(p["hex"]).ffill(limit=3)
+    slow = (p["alt_baro"].astype(float).fillna(0) >= SLOW_MIN_ALT) & (gs <= SLOW_MAX_GS)
+    brk = (slow != slow.shift()) | (p["hex"] != p["hex"].shift()) | (p["ts"].diff().dt.total_seconds() > STATION_MAX_GAP_S)
+    p = p.assign(run=brk.cumsum(), nicf=p["nic"].astype(float))
+    first = p.groupby("run").head(1)
+    prev_idx = first.index - 1
+    out = []
+    for run, g in p[slow].groupby("run", sort=False):
+        dur = (g["ts"].iat[-1] - g["ts"].iat[0]).total_seconds()
+        if dur < SLOW_MIN_S or len(g) < SLOW_MIN_FIXES:
+            continue
+        i = g.index[0]
+        k = i - 1
+        prev = k >= 0 and p["hex"].iat[k] == p["hex"].iat[i] \
+            and (p["ts"].iat[i] - p["ts"].iat[k]).total_seconds() <= ENTRY_LOOKBACK_S
+        out.append((
+            -1, g["hex"].iat[0], g["ts"].iat[0],
+            p["lat"].iat[k] if prev else np.nan, p["lon"].iat[k] if prev else np.nan,
+            float(g["lat"].mean()), float(g["lon"].mean()), float(g["alt_baro"].astype(float).median()),
+            float(g["gs"].astype(float).median()), np.nan, np.nan,
+            p["nicf"].iat[k] if prev else np.nan,
+            float(g["nicf"].min()) if g["nicf"].notna().any() else np.nan,
+            len(g) - 1, dur, True,
+        ))
+    return pd.DataFrame(out, columns=cols)
