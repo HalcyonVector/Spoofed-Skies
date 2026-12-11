@@ -123,3 +123,37 @@ def test_unknown_type_heavy_is_caught_by_category():
     df["category"] = "A5"
     df["gs"] = 20.0
     assert spoofing.slow_runs(df)["hex"].nunique() == 4
+
+
+def test_taxiing_heavies_at_an_airport_are_not_slow_runs():
+    """Bengaluru case: transponders say airborne while taxiing at ~2,900 ft field elevation."""
+    df = synthetic.clean_tracks(n_aircraft=5, minutes=5, seed=14, centre=(13.1986, 77.7066), radius_km=1)
+    df["category"], df["actype"], df["gs"] = "A5", "B77W", 20.0
+    df["alt_baro"], df["alt_geom"] = 2900, 2950
+    rng = np.random.default_rng(0)  # taxiing: positions stay on the airfield
+    df["lat"] = 13.1986 + rng.normal(0, 0.003, len(df))
+    df["lon"] = 77.7066 + rng.normal(0, 0.003, len(df))
+    parked = df.iloc[:40].copy()
+    parked["ground"], parked["alt_baro"], parked["hex"] = True, pd.NA, "gnd001"
+    df = pd.concat([df, parked], ignore_index=True)
+    assert spoofing.slow_runs(df).empty
+    # the same slow reports 6,000 ft above the field are not taxiing
+    df.loc[~df["ground"], "alt_baro"] = 8900
+    df.loc[~df["ground"] & (df.index % 7 == 0), "alt_baro"] = 2900  # some low fixes set the floor
+    assert spoofing.slow_runs(df)["hex"].nunique() >= 4
+
+
+def test_slow_final_approach_is_not_spoofing_but_10_kt_over_an_airport_is():
+    """A jet 9 km out on final at 100 kt into a headwind vs a spoofed 10 kt at the same spot."""
+    df = synthetic.clean_tracks(n_aircraft=4, minutes=3, seed=15)
+    df["category"], df["actype"] = "A3", "A20N"
+    rng = np.random.default_rng(1)
+    df["lat"] = 17.2403 + rng.normal(0, 0.002, len(df))
+    df["lon"] = 78.4294 + 0.085 + rng.normal(0, 0.002, len(df))  # ~9 km east of the field
+    df["alt_baro"], df["gs"] = 3500, 100.0
+    gnd = df.iloc[:20].copy()
+    gnd["ground"], gnd["hex"], gnd["lon"] = True, "gnd002", 78.4294
+    df = pd.concat([df, gnd], ignore_index=True)
+    assert spoofing.slow_runs(df).empty
+    df.loc[~df["ground"], "gs"] = 10.0
+    assert spoofing.slow_runs(df)["hex"].nunique() == 4

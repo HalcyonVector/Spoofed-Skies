@@ -65,6 +65,19 @@ def is_jet(actype) -> bool:
 # fast turboprops that cannot fly this slowly at altitude. A2 (small) and A6 (high
 # performance) mix jets with turboprops, so they still need a jet type. A0 means
 # "no information". Everything else (light, rotorcraft, gliders, UAV) is excluded.
+# Taxiing aircraft whose transponder still says "airborne" look like slow jets at
+# field elevation (found on the starter set: 44 "victims" at Bengaluru airport at
+# ~2,900 ft, 22 kt). Near places where aircraft report on-ground that day, a slow
+# run only counts when it is SLOW_MIN_AGL above the lowest altitude seen there.
+AIRPORT_RADIUS_KM = 5.0
+SLOW_MIN_AGL = 2000
+# Final approach into a strong headwind can bring a jet under 110 kt ground speed
+# (starter set: sites 9-10 km out on the extended centrelines at Hyderabad and IGI,
+# 1,000-2,000 ft above ground). Inside APPROACH_RADIUS_KM of on-ground activity a
+# slow run needs a ground speed no landing jet reaches.
+APPROACH_RADIUS_KM = 15.0
+APPROACH_MAX_GS = 70.0
+
 FAST_CATEGORIES = {"A3", "A4", "A5"}
 TYPE_CHECK_CATEGORIES = {"A2", "A6", "A0"}
 
@@ -232,6 +245,46 @@ def entries(points: pd.DataFrame, feats: pd.DataFrame | None = None) -> pd.DataF
     return e
 
 
+def _airport_context(points: pd.DataFrame):
+    """Return f(lat, lon) -> (field floor altitude or None, inside approach radius?).
+
+    Airports are wherever aircraft report on-ground that day. The floor is the
+    lowest airborne altitude seen within AIRPORT_RADIUS_KM, a proxy for field
+    elevation (taxiing transponders that still say "airborne" report it).
+    """
+    from sklearn.neighbors import BallTree
+
+    known = np.array([[a[1], a[2]] for a in geo.AIRPORTS.values()])
+    known_tree = BallTree(np.radians(known), metric="haversine")
+
+    def near_known(x) -> bool:
+        # receivers often miss surface traffic, so listed airports always count
+        return bool(known_tree.query_radius(x, r=APPROACH_RADIUS_KM / geo.EARTH_R_KM, count_only=True)[0])
+
+    g = points[points["ground"]]
+    if g.empty:
+        return lambda lat, lon: (None, near_known(np.radians([[lat, lon]])))
+    cells = np.unique(np.round(g[["lat", "lon"]].to_numpy(), 2), axis=0)
+    tree = BallTree(np.radians(cells), metric="haversine")
+    air = points[(~points["ground"]) & points["alt_baro"].notna()]
+    air_xy = np.radians(air[["lat", "lon"]].to_numpy())
+    near_ground = tree.query_radius(air_xy, r=AIRPORT_RADIUS_KM / geo.EARTH_R_KM, count_only=True) > 0
+    low = air[near_ground]
+    low_tree = BallTree(np.radians(low[["lat", "lon"]].to_numpy()), metric="haversine") if len(low) else None
+    low_alt = low["alt_baro"].astype(float).to_numpy()
+
+    def context(lat, lon):
+        x = np.radians([[lat, lon]])
+        approach = bool(tree.query_radius(x, r=APPROACH_RADIUS_KM / geo.EARTH_R_KM, count_only=True)[0]) \
+            or near_known(x)
+        if not tree.query_radius(x, r=AIRPORT_RADIUS_KM / geo.EARTH_R_KM, count_only=True)[0] or low_tree is None:
+            return None, approach
+        idx = low_tree.query_radius(x, r=AIRPORT_RADIUS_KM / geo.EARTH_R_KM)[0]
+        return (float(np.min(low_alt[idx])) if len(idx) else None), approach
+
+    return context
+
+
 def slow_runs(points: pd.DataFrame) -> pd.DataFrame:
     """Jet aircraft reporting a ground speed impossible for their altitude.
 
@@ -253,6 +306,7 @@ def slow_runs(points: pd.DataFrame) -> pd.DataFrame:
     slow = (p["alt_baro"].astype(float).fillna(0) >= SLOW_MIN_ALT) & (gs <= SLOW_MAX_GS)
     brk = (slow != slow.shift()) | (p["hex"] != p["hex"].shift()) | (p["ts"].diff().dt.total_seconds() > STATION_MAX_GAP_S)
     p = p.assign(run=brk.cumsum(), nicf=p["nic"].astype(float))
+    airport = _airport_context(points)
     first = p.groupby("run").head(1)
     prev_idx = first.index - 1
     out = []
@@ -260,6 +314,13 @@ def slow_runs(points: pd.DataFrame) -> pd.DataFrame:
         dur = (g["ts"].iat[-1] - g["ts"].iat[0]).total_seconds()
         if dur < SLOW_MIN_S or len(g) < SLOW_MIN_FIXES:
             continue
+        clat, clon = float(g["lat"].mean()), float(g["lon"].mean())
+        alt_med = float(g["alt_baro"].astype(float).median())
+        fl, approach = airport(clat, clon)
+        if fl is not None and alt_med < fl + SLOW_MIN_AGL:
+            continue  # taxiing at an airport, not flying
+        if approach and float(g["gs"].astype(float).median()) > APPROACH_MAX_GS:
+            continue  # landing into a headwind can be this slow
         i = g.index[0]
         k = i - 1
         prev = k >= 0 and p["hex"].iat[k] == p["hex"].iat[i] \
@@ -267,7 +328,7 @@ def slow_runs(points: pd.DataFrame) -> pd.DataFrame:
         out.append((
             -1, g["hex"].iat[0], g["ts"].iat[0],
             p["lat"].iat[k] if prev else np.nan, p["lon"].iat[k] if prev else np.nan,
-            float(g["lat"].mean()), float(g["lon"].mean()), float(g["alt_baro"].astype(float).median()),
+            clat, clon, alt_med,
             float(g["gs"].astype(float).median()), np.nan, np.nan,
             p["nicf"].iat[k] if prev else np.nan,
             float(g["nicf"].min()) if g["nicf"].notna().any() else np.nan,
