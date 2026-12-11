@@ -5,6 +5,11 @@ counts as degraded in a cell-hour when its median NIC there is below 7, the
 share is taken over aircraft that reported any NIC, and a cell-hour needs at
 least MIN_AIRCRAFT aircraft to be rated at all. Levels: low < 2%, medium 2-10%,
 high > 10%.
+
+Two guards against noise, found on real data (5 Nov 2025): aircraft whose NIC
+is low for most of the day are dropped (old or faulty avionics, not
+interference), and a flag needs at least MIN_DEGRADED degraded aircraft, since
+one aircraft in a five-aircraft cell is already 20%.
 """
 from __future__ import annotations
 
@@ -15,12 +20,20 @@ import geo
 
 NIC_BAD = 7
 MIN_AIRCRAFT = 5
+MIN_DEGRADED = 2
+CHRONIC_SHARE = 0.8  # aircraft with NIC < 7 on this share of its fixes all day
 MEDIUM, HIGH = 0.02, 0.10
+
+
+def chronic_low_nic(points: pd.DataFrame) -> set:
+    p = points[points["nic"].notna()]
+    low = (p["nic"].astype(float) < NIC_BAD).groupby(p["hex"]).mean()
+    return set(low[low >= CHRONIC_SHARE].index)
 
 
 def aircraft_cell_hours(points: pd.DataFrame) -> pd.DataFrame:
     p = points[points["nic"].notna() & ~points["ground"]]
-    p = p[geo.in_box(p["lat"], p["lon"])]
+    p = p[geo.in_box(p["lat"], p["lon"]) & ~p["hex"].isin(chronic_low_nic(points))]
     clat, clon = geo.cell_of(p["lat"].to_numpy(), p["lon"].to_numpy())
     t = pd.DataFrame({
         "hour": p["ts"].dt.floor("h").to_numpy(),
@@ -43,7 +56,7 @@ def cell_hours(points: pd.DataFrame) -> pd.DataFrame:
     c["level"] = np.select(
         [~c["rated"], c["share"] > HIGH, c["share"] >= MEDIUM], ["unrated", "high", "medium"], "low"
     )
-    c["flagged"] = c["rated"] & (c["share"] >= MEDIUM)
+    c["flagged"] = c["rated"] & (c["share"] >= MEDIUM) & (c["degraded"] >= MIN_DEGRADED)
     return c
 
 

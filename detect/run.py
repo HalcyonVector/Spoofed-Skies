@@ -24,10 +24,10 @@ def run(data: Path, start: dt.date, end: dt.date) -> dict[str, pd.DataFrame]:
     cells = jamming.cell_hours(pts)
     jam = jamming.events(cells)
     feats = spoofing.fix_features(pts)
-    jp = spoofing.jumps(pts, feats)
+    jp = spoofing.entries(pts, feats)
     ph = phantom.phantom_points(jp)
     ev = events.build(jam, jp, ph)
-    log.info("%d jamming cell-hours flagged, %d jumps, %d phantom points, %d events",
+    log.info("%d jamming cell-hours flagged, %d entries (jumps + stationary runs), %d phantom points, %d events",
              int(cells["flagged"].sum()), len(jp), len(ph), len(ev))
     return {"jam_cells": cells, "jumps": jp, "phantoms": ph, "events": ev}
 

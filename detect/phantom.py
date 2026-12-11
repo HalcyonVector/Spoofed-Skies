@@ -19,7 +19,7 @@ WINDOW = pd.Timedelta(hours=6)
 STEP = pd.Timedelta(hours=3)
 MERGE_KM = 5.0
 
-COLS = ["phantom_id", "lat", "lon", "start", "end", "aircraft", "jumps", "frozen_share",
+COLS = ["phantom_id", "kinds", "lat", "lon", "start", "end", "aircraft", "jumps", "frozen_share",
         "nic_high_share", "alt_min", "alt_max", "origin_spread_km", "hexes", "jump_ids"]
 
 
@@ -73,6 +73,7 @@ def phantom_points(jumps: pd.DataFrame) -> pd.DataFrame:
         c = by_id.loc[sorted(m)]
         rows.append({
             "phantom_id": k,
+            "kinds": ",".join(f"{a}:{b}" for a, b in c["kind"].value_counts().items()) if "kind" in c else "jump",
             "lat": float(c["lat"].median()), "lon": float(c["lon"].median()),
             "start": c["ts"].min(), "end": c["ts"].max(),
             "aircraft": int(c["hex"].nunique()), "jumps": int(len(c)),
@@ -82,7 +83,8 @@ def phantom_points(jumps: pd.DataFrame) -> pd.DataFrame:
             "alt_max": float(np.nanmax(c["alt_baro"])) if c["alt_baro"].notna().any() else np.nan,
             # unrelated victims come from different places; one aircraft glitching does not
             "origin_spread_km": float(np.nanmax(geo.haversine_km(
-                c["from_lat"].median(), c["from_lon"].median(), c["from_lat"], c["from_lon"]))),
+                c["from_lat"].median(), c["from_lon"].median(), c["from_lat"], c["from_lon"])))
+                if c["from_lat"].notna().any() else np.nan,
             "hexes": ",".join(sorted(c["hex"].unique())),
             "jump_ids": ",".join(map(str, sorted(m))),
         })
@@ -97,5 +99,6 @@ def emitter_footprint(jumps: pd.DataFrame, phantom: pd.Series) -> dict:
         "capture_lat": float(c["from_lat"].median()),
         "capture_lon": float(c["from_lon"].median()),
         "capture_radius_km": float(np.nanmax(geo.haversine_km(
-            c["from_lat"].median(), c["from_lon"].median(), c["from_lat"], c["from_lon"]))),
+            c["from_lat"].median(), c["from_lon"].median(), c["from_lat"], c["from_lon"])))
+            if c["from_lat"].notna().any() else float("nan"),
     }

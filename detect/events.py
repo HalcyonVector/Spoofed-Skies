@@ -29,18 +29,21 @@ def build(jam_events: pd.DataFrame, jumps: pd.DataFrame, phantoms: pd.DataFrame)
         for k, je in jam_events.iterrows():
             # jamming near where aircraft were captured, or at the phantom point itself
             # (spoofed low-NIC fixes are reported at the phantom, so gpsjam-style maps light up there)
-            close = min(
+            close = np.nanmin([
                 geo.haversine_km(fp["capture_lat"], fp["capture_lon"], je["lat"], je["lon"]),
                 geo.haversine_km(ph["lat"], ph["lon"], je["lat"], je["lon"]),
-            ) <= MIX_KM
+            ]) <= MIX_KM
             if close and je["start"] <= ph["end"] and ph["start"] <= je["end"]:
                 kind = "mixed"
                 used_jam.add(k)
+        # no capture position (every victim entered after a gap): fall back to the phantom
+        clat = fp["capture_lat"] if np.isfinite(fp["capture_lat"]) else ph["lat"]
+        clon = fp["capture_lon"] if np.isfinite(fp["capture_lon"]) else ph["lon"]
         rows.append({
             "start": ph["start"], "end": ph["end"], "type": kind,
-            "lat": fp["capture_lat"], "lon": fp["capture_lon"],
+            "lat": clat, "lon": clon,
             "phantom_lat": ph["lat"], "phantom_lon": ph["lon"],
-            "airport": geo.nearest_airport(fp["capture_lat"], fp["capture_lon"]),
+            "airport": geo.nearest_airport(clat, clon) or geo.nearest_airport(ph["lat"], ph["lon"], 100),
             "aircraft_count": int(ph["aircraft"]), "min_nic": min_nic,
             "nic_high_throughout": bool(np.isfinite(min_nic) and min_nic >= 7),
             "score": float(ph["aircraft"] * (0.5 + ph["frozen_share"])),
