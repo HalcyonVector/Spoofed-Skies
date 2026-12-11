@@ -1,0 +1,64 @@
+name: backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: First day (YYYY-MM-DD)
+        required: true
+      end:
+        description: Last day (YYYY-MM-DD)
+        required: true
+      max_days:
+        description: Days per run (matrix size)
+        default: "20"
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      days: ${{ steps.plan.outputs.days }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Format probe on the first day (20 MB slice)
+        run: python -m ingest.probe_format ${{ inputs.start }}
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # every data-YYYY-MM release's asset names = the manifest of finished days
+          gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^data-' | while read t; do
+            gh release view "$t" --json assets -q '.assets[].name'
+          done > done.txt || true
+          echo "days=$(python -m ingest.plan_days ${{ inputs.start }} ${{ inputs.end }} --done done.txt --max ${{ inputs.max_days }})" >> "$GITHUB_OUTPUT"
+
+  day:
+    needs: plan
+    if: needs.plan.outputs.days != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        day: ${{ fromJson(needs.plan.outputs.days) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Stream, filter to India, write Parquet
+        run: python -m ingest.process_day ${{ matrix.day }} --out data
+      - name: Upload to data release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/upload_day.sh ${{ matrix.day }}

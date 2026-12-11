@@ -1,0 +1,133 @@
+"""Stream one day of adsb.lol globe history straight off GitHub releases.
+
+The archive for a day is a plain tar, split into parts (.tar.aa, .tar.ab,
+sometimes .tar.ac) from 2024 on and published as one .tar in 2023. `DayStream` presents the parts as one forward-only file object, so the
+tar can be read in `r|` mode without writing anything to disk. If a connection
+drops mid-part it reopens the part with an HTTP Range header and carries on from
+the same byte.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import io
+import logging
+import time
+
+import requests
+
+log = logging.getLogger(__name__)
+
+BASE = "https://github.com/adsblol/globe_history_{year}/releases/download/{tag}/{tag}.tar{suffix}"
+SUFFIXES = [".aa", ".ab", ".ac", ".ad", ".ae"]
+CHUNK = 1 << 20
+MAX_RETRIES = 6
+
+
+def tag_for(day: dt.date) -> str:
+    return f"v{day:%Y.%m.%d}-planes-readsb-prod-0"
+
+
+def part_urls(day: dt.date) -> list[str]:
+    """Split parts in order; the single unsplit .tar is the fallback."""
+    tag = tag_for(day)
+    return [BASE.format(year=day.year, tag=tag, suffix=s) for s in SUFFIXES]
+
+
+def single_url(day: dt.date) -> str:
+    return BASE.format(year=day.year, tag=tag_for(day), suffix="")
+
+
+def _backoff(attempt: int) -> None:
+    time.sleep(min(60, 2 ** attempt))
+
+
+class _Part:
+    """One release asset, read sequentially with resume on failure."""
+
+    def __init__(self, session: requests.Session, url: str):
+        self.session, self.url = session, url
+        self.pos = 0
+        self.resp = None
+        self.iter = None
+        self.exists = self._open()
+
+    def _open(self) -> bool:
+        headers = {"Range": f"bytes={self.pos}-"} if self.pos else {}
+        for attempt in range(MAX_RETRIES):
+            try:
+                r = self.session.get(self.url, headers=headers, stream=True, timeout=60)
+                if r.status_code == 404:
+                    return False
+                if self.pos and r.status_code != 206:
+                    raise IOError(f"server ignored Range for {self.url}")
+                r.raise_for_status()
+                self.resp, self.iter = r, r.iter_content(CHUNK)
+                return True
+            except (requests.RequestException, IOError) as e:
+                log.warning("open %s failed (%s), retry %d", self.url, e, attempt + 1)
+                _backoff(attempt)
+        raise IOError(f"could not open {self.url}")
+
+    def next_chunk(self) -> bytes:
+        for attempt in range(MAX_RETRIES):
+            try:
+                chunk = next(self.iter, b"")
+                self.pos += len(chunk)
+                return chunk
+            except (requests.RequestException, IOError) as e:
+                log.warning("read %s failed at %d (%s), resuming", self.url, self.pos, e)
+                _backoff(attempt)
+                self.resp.close()
+                if not self._open():
+                    raise IOError(f"{self.url} vanished mid-download")
+        raise IOError(f"too many failures reading {self.url}")
+
+
+class DayStream(io.RawIOBase):
+    """Forward-only file object over all parts of one day's tar."""
+
+    def __init__(self, day: dt.date, session: requests.Session | None = None):
+        self.session = session or requests.Session()
+        self.urls = part_urls(day)
+        self.idx = 0
+        self.part: _Part | None = None
+        self.buf = memoryview(b"")
+        self.bytes_read = 0
+        self.parts_seen = 0
+        self._advance()
+        if self.part is None:
+            self.urls, self.idx = [single_url(day)], 0
+            self._advance()
+        if self.part is None:
+            raise FileNotFoundError(f"no release for {day} ({self.urls[0]})")
+
+    def _advance(self) -> None:
+        self.part = None
+        while self.idx < len(self.urls):
+            p = _Part(self.session, self.urls[self.idx])
+            self.idx += 1
+            if p.exists:
+                self.part = p
+                self.parts_seen += 1
+                log.info("streaming %s", p.url.rsplit("/", 1)[-1])
+                return
+            # first missing suffix ends the sequence (parts are contiguous)
+            self.idx = len(self.urls)
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, b) -> int:
+        while not len(self.buf):
+            if self.part is None:
+                return 0
+            chunk = self.part.next_chunk()
+            if chunk:
+                self.buf = memoryview(chunk)
+            else:
+                self._advance()
+        n = min(len(b), len(self.buf))
+        b[:n] = self.buf[:n]
+        self.buf = self.buf[n:]
+        self.bytes_read += n
+        return n
