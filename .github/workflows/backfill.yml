@@ -4,13 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       start:
-        description: First day (YYYY-MM-DD)
-        required: true
+        description: First day (YYYY-MM-DD); leave empty when using a list
+        default: ""
       end:
-        description: Last day (YYYY-MM-DD)
-        required: true
+        description: Last day (YYYY-MM-DD); leave empty when using a list
+        default: ""
+      list:
+        description: Repo file with one date per line (e.g. studies/starter_days.txt); overrides start/end
+        default: ""
       max_days:
-        description: Days per run (matrix size)
+        description: Days per run (matrix size, at most 256)
         default: "20"
 
 permissions:
@@ -28,7 +31,10 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Format probe on the first day (20 MB slice)
-        run: python -m ingest.probe_format ${{ inputs.start }}
+        run: |
+          FIRST="${{ inputs.start }}"
+          if [ -n "${{ inputs.list }}" ]; then FIRST=$(head -1 "${{ inputs.list }}"); fi
+          python -m ingest.probe_format "$FIRST"
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,7 +43,12 @@ jobs:
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^data-' | while read t; do
             gh release view "$t" --json assets -q '.assets[].name'
           done > done.txt || true
-          echo "days=$(python -m ingest.plan_days ${{ inputs.start }} ${{ inputs.end }} --done done.txt --max ${{ inputs.max_days }})" >> "$GITHUB_OUTPUT"
+          if [ -n "${{ inputs.list }}" ]; then
+            ARGS="--list ${{ inputs.list }}"
+          else
+            ARGS="${{ inputs.start }} ${{ inputs.end }}"
+          fi
+          echo "days=$(python -m ingest.plan_days $ARGS --done done.txt --max ${{ inputs.max_days }})" >> "$GITHUB_OUTPUT"
 
   day:
     needs: plan
