@@ -16,13 +16,13 @@ import tarfile
 import requests
 
 from ingest import process_day as pdy
-from ingest.download import part_urls, single_url
+from ingest.download import candidate_layouts
 
 OFFSET, SIZE = 1_000_000_000, 20 * 1024 * 1024
 
 
 def probe(day: dt.date) -> dict:
-    for url in (part_urls(day)[0], single_url(day)):
+    for url in (layout[0] for layout in candidate_layouts(day)):
         r = requests.get(url, headers={"Range": f"bytes={OFFSET}-{OFFSET + SIZE - 1}"}, timeout=120)
         if r.status_code != 404:
             break

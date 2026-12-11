@@ -27,14 +27,28 @@ def tag_for(day: dt.date) -> str:
     return f"v{day:%Y.%m.%d}-planes-readsb-prod-0"
 
 
-def part_urls(day: dt.date) -> list[str]:
-    """Split parts in order; the single unsplit .tar is the fallback."""
+def part_urls(day: dt.date, repo_year: int | None = None) -> list[str]:
+    """Split parts in order."""
     tag = tag_for(day)
-    return [BASE.format(year=day.year, tag=tag, suffix=s) for s in SUFFIXES]
+    return [BASE.format(year=repo_year or day.year, tag=tag, suffix=s) for s in SUFFIXES]
 
 
-def single_url(day: dt.date) -> str:
-    return BASE.format(year=day.year, tag=tag_for(day), suffix="")
+def single_url(day: dt.date, repo_year: int | None = None) -> str:
+    return BASE.format(year=repo_year or day.year, tag=tag_for(day), suffix="")
+
+
+def candidate_layouts(day: dt.date) -> list[list[str]]:
+    """Every place a day's archive may live, most likely first.
+
+    Releases are usually in the repo of their own year, split or (2023) single,
+    but days at a year boundary can sit in the neighbouring year's repo
+    (2023-12-31 is in globe_history_2024).
+    """
+    out = []
+    for year in (day.year, day.year + 1, day.year - 1):
+        out.append(part_urls(day, year))
+        out.append([single_url(day, year)])
+    return out
 
 
 def _backoff(attempt: int) -> None:
@@ -88,18 +102,17 @@ class DayStream(io.RawIOBase):
 
     def __init__(self, day: dt.date, session: requests.Session | None = None):
         self.session = session or requests.Session()
-        self.urls = part_urls(day)
-        self.idx = 0
         self.part: _Part | None = None
         self.buf = memoryview(b"")
         self.bytes_read = 0
         self.parts_seen = 0
-        self._advance()
-        if self.part is None:
-            self.urls, self.idx = [single_url(day)], 0
+        for urls in candidate_layouts(day):
+            self.urls, self.idx = urls, 0
             self._advance()
-        if self.part is None:
-            raise FileNotFoundError(f"no release for {day} ({self.urls[0]})")
+            if self.part is not None:
+                break
+        else:
+            raise FileNotFoundError(f"no release for {day} in any globe_history repo")
 
     def _advance(self) -> None:
         self.part = None
