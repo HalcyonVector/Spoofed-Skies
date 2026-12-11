@@ -23,18 +23,25 @@ CHUNK = 1 << 20
 MAX_RETRIES = 6
 
 
-def tag_for(day: dt.date) -> str:
-    return f"v{day:%Y.%m.%d}-planes-readsb-prod-0"
+# Tag variants of the main (prod) feed, preferred first. Checked against every tag
+# in the four repos on 2026-12-11: 1,350 days have prod-0, 14 only prod-0tmp,
+# prod-1 only ever appears next to prod-0, and 2026-05-06 has staging only (left
+# out on purpose: staging is a different feed).
+VARIANTS = ("prod-0", "prod-0tmp")
 
 
-def part_urls(day: dt.date, repo_year: int | None = None) -> list[str]:
+def tag_for(day: dt.date, variant: str = "prod-0") -> str:
+    return f"v{day:%Y.%m.%d}-planes-readsb-{variant}"
+
+
+def part_urls(day: dt.date, repo_year: int | None = None, variant: str = "prod-0") -> list[str]:
     """Split parts in order."""
-    tag = tag_for(day)
+    tag = tag_for(day, variant)
     return [BASE.format(year=repo_year or day.year, tag=tag, suffix=s) for s in SUFFIXES]
 
 
-def single_url(day: dt.date, repo_year: int | None = None) -> str:
-    return BASE.format(year=repo_year or day.year, tag=tag_for(day), suffix="")
+def single_url(day: dt.date, repo_year: int | None = None, variant: str = "prod-0") -> str:
+    return BASE.format(year=repo_year or day.year, tag=tag_for(day, variant), suffix="")
 
 
 def candidate_layouts(day: dt.date) -> list[list[str]]:
@@ -45,9 +52,10 @@ def candidate_layouts(day: dt.date) -> list[list[str]]:
     (2023-12-31 is in globe_history_2024).
     """
     out = []
-    for year in (day.year, day.year + 1, day.year - 1):
-        out.append(part_urls(day, year))
-        out.append([single_url(day, year)])
+    for variant in VARIANTS:
+        for year in (day.year, day.year + 1, day.year - 1):
+            out.append(part_urls(day, year, variant))
+            out.append([single_url(day, year, variant)])
     return out
 
 
@@ -112,7 +120,7 @@ class DayStream(io.RawIOBase):
             if self.part is not None:
                 break
         else:
-            raise FileNotFoundError(f"no release for {day} in any globe_history repo")
+            raise FileNotFoundError(f"no prod release for {day} in any globe_history repo")
 
     def _advance(self) -> None:
         self.part = None

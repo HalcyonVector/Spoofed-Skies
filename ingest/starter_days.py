@@ -8,15 +8,16 @@ Event windows
     30 May - 5 Jun 2024   start of near-daily Jodhpur spoofing (Lo et al.)
     1 Oct 2025            Rajasthan border phantom point
 Baseline
-    one random day per 14-day block from 12 Nov 2023 (first archive day) to the
-    last published day, seeded so the list is reproducible
+    one random day per 14-day block from 12 Nov 2023 (start of the study period;
+    the archive itself goes back to 16 Feb 2023) to the last published day,
+    seeded so the list is reproducible
 """
 from __future__ import annotations
 
 import datetime as dt
 import random
 
-FIRST_ARCHIVE_DAY = dt.date(2023, 11, 12)
+FIRST_ARCHIVE_DAY = dt.date(2023, 11, 12)  # study start, kept so the seeded list does not change
 SEED = 20231112
 
 
