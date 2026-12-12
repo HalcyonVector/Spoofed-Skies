@@ -2,17 +2,26 @@ name: nightly
 
 on:
   schedule:
-    # adsb.lol publishes day D at about 03:30 UTC on D+1, so run after that
-    - cron: "15 6 * * *"
+    # adsb.lol publishes day D at about 03:30 UTC on D+1. Two tries, off the busy full hour;
+    # each run catches up on any day still missing, so a skipped run does no harm.
+    - cron: "37 6 * * *"
+    - cron: "23 13 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
 
 jobs:
-  ingest-and-detect:
+  update:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,22 +29,36 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Process yesterday
-        id: day
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Fetch the running tables
         run: |
-          DAY=$(date -u -d yesterday +%F)
-          echo "day=$DAY" >> "$GITHUB_OUTPUT"
-          python -m ingest.process_day "$DAY" --out data
-          bash .github/scripts/upload_day.sh "$DAY"
-      - name: Detect over yesterday
-        env:
-          GH_TOKEN: ${{ github.token }}
+          mkdir -p data/derived data/ref
+          gh release download atlas-state --dir data/derived --clobber
+          mv data/derived/ne_50m_coastline.geojson data/ref/
+      - name: Add every missing day
+        id: add
         run: |
-          DAY=${{ steps.day.outputs.day }}
-          python -m detect.run "$DAY" --data data --out data/derived
-          TAG="data-${DAY:0:7}"
-          for f in data/derived/*_"$DAY".parquet; do
-            gh release upload "$TAG" "$f" --clobber
-          done
+          python -m atlas.update plan --back 10 | head -4 > days.txt
+          cat days.txt
+          ADDED=0
+          while read -r DAY; do
+            # a day that is not published yet is left for the next run
+            if python -m ingest.process_day "$DAY" --out data; then
+              bash .github/scripts/upload_day.sh "$DAY"
+              python -m atlas.update add "$DAY"
+              for f in events phantoms jumps jam_cells; do
+                gh release upload "data-${DAY:0:7}" "data/derived/${f}_$DAY.parquet" --clobber
+              done
+              rm -rf "data/points/date=$DAY" "data/coverage/date=$DAY"
+              ADDED=$((ADDED + 1))
+            else
+              echo "::warning::$DAY could not be processed"
+            fi
+          done < days.txt
+          echo "added=$ADDED" >> "$GITHUB_OUTPUT"
+      - name: Rebuild the atlas and store the tables
+        if: steps.add.outputs.added != '0'
+        run: |
+          python -m atlas.update build
+          python -m atlas.update state > files.txt
+          xargs gh release upload atlas-state --clobber < files.txt
+          gh workflow run pages.yml

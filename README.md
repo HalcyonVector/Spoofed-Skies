@@ -26,6 +26,8 @@ Built with Python, DuckDB, pandas and scikit-learn on open ADS-B data from adsb.
 - **Better receivers do not explain it.** Each day was cut down to the traffic of a real early day and searched again. At equal traffic the share still rises from **40% to 93%** (95% interval for the rise: 41 to 65 points). Matching traffic by area, height and hour as well is so strict that it hides most detections, and the share still rises from 2% to 45% (37 to 48 points). Comparing only December to March gives the same conclusion, so it is not a seasonal effect.
 - **On 2 November 2025, 62 aircraft were shown flying the same tiny circuits near Delhi.** The false paths form two racetracks and a triangle a few kilometres across, flown at about 97 knots by airliners whose reported altitude ran up to 41,000 ft. False positions appeared around Delhi and Meerut on 9 days in three years, 7 of them between late October and mid-November 2025.
 - **The same places come back.** 95 false positions were seen on two or more days. On the western border, the one 20 km north of Gurdaspur was active on 45% of the days its airspace was well covered, and the one 19 km north-west of Jammu on 38%. A new one 25 km south of Jammu has been active on 55 days since 8 October 2026.
+- **Most of these aircraft said their GPS was fine.** Of 36,645 aircraft sightings at false positions, 56% (95% interval 55% to 57%) reported a good quality score (NIC 7 or more) in at least half of their reports from there: 66% on the western border and 82% near Delhi, though Delhi rests on 185 sightings. Leaving out the first two minutes, in case an old score was carried over, gives 58%. An interference map built only on that score, from the same data, would have shown nothing within 100 km of 15% of the false positions that had enough traffic to judge.
+- **No sign of slow, shared drifts.** A model trained to spot positions being pulled away gradually was run over every day. It flagged 157 steady drifts by single aircraft. Outside three days of known bad data, only two of them were close enough in time, place and direction to be related, and 84% came from aircraft already reporting poor GPS. The spoofing seen here moves aircraft in one jump.
 - **Myanmar has false positions almost daily.** They were found on 747 days, but receivers are too sparse around most of these places to turn that into a rate.
 - **Overall:** 3,158 false positions, each place counted once a day, on 777 of 1,135 days. 170 were inside Indian airspace, 1,171 within 10 km of its boundary and 1,817 outside. The detectors also logged 10,400 jamming, 1,860 spoofing and 1,298 mixed events.
 
@@ -34,6 +36,7 @@ Problems found in the data, and what changed:
 - **A missing day can look like a clean day.** Receivers covered almost none of the western border from late February 2024 to early March 2025. Every rate is therefore taken over days when that airspace was being observed normally, and the rest is shown as unknown.
 - **The first spoofing rule missed most victims at Delhi.** It looked for sudden jumps, but many aircraft reappeared at the false point after minutes of silence. Two more signs, holding still and flying too slowly for a jet at that height, found 22 aircraft on 5 November 2025, up from 9 in the first pass.
 - **Ordinary flying can imitate spoofing.** Taxiing aircraft whose transponders said "airborne" and slow final approaches into a headwind formed false clusters at Bengaluru, Pune, Hyderabad and Delhi. Heights and speeds near airports now have to rule those out, and four remaining clusters caused by one bad previous position were removed.
+- **"Quiet" days were not all clean.** Some held one or two spoofed aircraft, too few to count as a false position. Training the drift model on them taught it that spoofing was normal, and it found only 21% of the affected aircraft in 40 real cases. With those aircraft removed from training it found 83%.
 - **A drop in mid-2026 could not be confirmed.** Fewer false positions turned up in August and September 2026, but receivers covered too little of the border for the traffic-matched test to say anything.
 
 ---
@@ -49,6 +52,14 @@ Problems found in the data, and what changed:
 
 - A calendar with one block for every day since November 2023: false position found, well covered with none found, too little coverage, or no data.
 - The equal-traffic test as a before and after chart, with intervals on hover and a table.
+
+### GPS Quality
+
+- How often aircraft reported good GPS while shown at a false position, by region, with intervals on hover and a table.
+
+### Article
+
+- [The circuits that were not there](https://halcyonvector.github.io/Spoofed-Skies/story.html): the main results in plain words, with four figures.
 
 ### Map
 
@@ -93,7 +104,7 @@ The filtered days are stored as Parquet files in this repository's [monthly data
 |-------|-----------|---------|
 | **Ingest** | Python, requests, orjson | Streams split tar archives without writing them to disk, and resumes dropped connections |
 | **Storage** | Parquet, DuckDB | One file per day, queried in place |
-| **Detection** | pandas, NumPy, scikit-learn | Physics rules, DBSCAN clustering and an Isolation Forest benchmark |
+| **Detection** | pandas, NumPy, scikit-learn | Physics rules, DBSCAN clustering, and gradient boosting for the drift model |
 | **Study** | NumPy | Traffic matching and bootstrap intervals over days |
 | **Atlas** | HTML, CSS, JavaScript | Canvas for the replay, SVG for the map and charts, no libraries |
 | **Automation** | GitHub Actions | Backfill, nightly ingest, tests and the GitHub Pages deploy |
@@ -150,6 +161,10 @@ This needs every day in `data/`, plus Natural Earth's [ne_50m_coastline.geojson]
 python -m detect.batch --list days.txt     # detectors over every day
 python -m detect.coverage                  # which areas were observed on which days
 python -m studies.border_trend             # the equal-traffic test
+python -m dataset.build                    # labelled days, needed by the next two
+python -m models.scan                      # the drift model over every day
+python -m studies.drift_search             # looks for slow drifts in the alarms
+python -m studies.false_confidence         # GPS quality at false positions
 python -m atlas.build                      # site/data.json
 python -m atlas.replay                     # site/replay.json and site/traffic.webp
 ```
@@ -182,14 +197,24 @@ Spoofed-Skies/
 │   ├── store.py                # Reads the Parquet store
 │   ├── run.py                  # A range of days
 │   └── batch.py                # Many days in parallel
-├── models/isoforest.py         # Isolation Forest over two-minute windows
-├── eval/                       # Synthetic spoofing, benchmark and known events
+├── models/
+│   ├── drift.py                # Features and training for the drift model
+│   ├── drift.joblib            # The trained model
+│   ├── scan.py                 # Runs it over stored days
+│   ├── shared.py               # Alarms shared by several aircraft
+│   └── isoforest.py            # The first model, kept for comparison
+├── eval/                       # Benchmarks, injected spoofing and known events
 ├── studies/
 │   ├── border_trend.py         # Is the rise real, or better coverage?
+│   ├── false_confidence.py     # Good GPS scores at false positions
+│   ├── drift_real.py           # The drift model on 40 real cases
+│   ├── drift_search.py         # Are there slow drifts in the archive?
 │   ├── starter_days.txt
 │   └── summarise_starter.py
 ├── atlas/
 │   ├── build.py                # Writes site/data.json
+│   ├── update.py               # Adds new days each night
+│   ├── story.py                # Draws the article's figures
 │   └── replay.py               # Writes the replay and the traffic backdrop
 ├── dataset/
 │   ├── build.py                # Writes the public dataset
@@ -237,29 +262,31 @@ How a false position is found:
 3. **Detect jamming separately.** An area is flagged when the share of aircraft reporting poor GPS quality passes a threshold, leaving out aircraft whose equipment is poor all day.
 4. **Account for coverage.** The aircraft seen in each area are compared with what normally flies there. Site rates count only days when at least half the expected traffic was seen.
 
-The nightly workflow ingests and searches the previous day. The atlas itself is a snapshot, and changes when it is rebuilt and pushed.
+The nightly workflow looks for days the atlas does not have yet, ingests and searches each one, rebuilds the atlas data and publishes it. The combined tables are kept in the `atlas-state` release between runs, and a missed night is caught up by the next one. New days are judged against the coverage reference built from the whole archive. The equal-traffic test, the GPS quality study, the replay and the article are fixed results up to 10 December 2026.
 
 ---
 
 ## Validation
 
 ```bash
-python -m pytest -q tests     # 28 tests
-python -m eval.benchmark      # rules against Isolation Forest
+python -m pytest -q tests     # 32 tests
+python -m eval.drift_benchmark  # rules and models on injected spoofing
 ```
 
 **Known event.** The detectors recover the Delhi event of 5 November 2025 without being told where to look: 22 aircraft at 29.10 N, 77.60 E, less than 1 km from the point found by an earlier manual analysis.
 
-**Synthetic spoofing.** Artificial spoofing is added to clean simulated tracks, and both methods get about the same number of alerts (average of five runs):
+**Injected spoofing.** Artificial spoofing is added to real flights from days without false positions. Days are split between training, setting the alarm level and testing, and the results are averaged over five splits with about 900 cases each. The models were set to allow one false alarm per 100 flight-hours.
 
-| Measure | Rules | Isolation Forest |
-|---------|-------|------------------|
-| Precision, per position report | 0.971 | 0.781 |
-| Recall, per position report | 0.463 | 0.381 |
-| Sudden moves caught | 100% | 100% |
-| Gradual drifts caught | 10.7% | 96.7% |
+| Share of cases caught | Rules | Isolation Forest | Drift model |
+|---------|-------|------|------|
+| Sudden move | 98% | 58% | 100% |
+| Slow drift, reported speed unchanged | 61% | 9% | 91% |
+| Slow drift, speed and heading faked to match | 64% | 0% | 30% |
+| The same, with GPS altitude shifted too | 66% | 29% | 86% |
 
-The rules raise fewer false alarms but miss most slow drifts. The published results use the rules only, so spoofing that drags an aircraft away gradually is undercounted.
+The rules are credited when the aircraft jumps back at the end of a drift, so they notice it late or by its ending. The drift model has to notice it while it is happening. False alarms on untouched flights were 1.1 per 100 flight-hours for the Isolation Forest and 0.7 for the drift model.
+
+**Real spoofing.** The drift model never trained on a real case. On 40 real days it found 83% of the 1,052 affected aircraft. Over the whole archive, leaving out its training days, it found 67% of the aircraft the rules had found, 459 more at the same places, and four false positions on days the rules had missed, all at places already known. These four are not added to the published counts.
 
 **Tests** cover archive parsing, each detector and the situations that used to fool it, airspace lookup, the coverage model, traffic matching, and that neither the replay nor the dataset contains aircraft identity.
 
@@ -269,8 +296,9 @@ The rules raise fewer false alarms but miss most slow drifts. The published resu
 
 - **Coverage decides what can be seen.** Receivers are run by volunteers and come and go. Much of 2024 on the western border, and most of Myanmar, is unknown rather than quiet.
 - **The early period is short.** The comparison rests on 58 well-covered days from 12 December 2023 to 19 February 2024, against 298 from 12 March 2025 on. When the change happened in between cannot be seen.
-- **Gradual spoofing is mostly missed**, as the benchmark shows.
-- **The benchmark is synthetic.** There is no public list of confirmed spoofing events for the region to score against.
+- **A careful drift could still hide.** If speed and heading are faked to match the false track, the drift model catches about 30% of cases, unless GPS altitude shifts too.
+- **The drift model was improved after seeing the 40 real cases**, so its 83% there is likely a little generous. The archive-wide 67% is the safer figure.
+- **The benchmark is injected.** There is no public list of confirmed spoofing events for the region to score against.
 - **Small events are left out.** A false position needs three aircraft, so spoofing that reached one or two is not counted.
 - **Airspace boundaries are good to a few kilometres.** They come from a community project, so places within 10 km of India's boundary are labelled as on it, not on one side.
 - **Event counts are raw.** Monthly totals are not corrected for coverage, so they cannot be read as a trend.
@@ -280,10 +308,9 @@ The rules raise fewer false alarms but miss most slow drifts. The published resu
 
 ## Suggested Future Features
 
-- **Catch gradual drifts** by adding a sequence model and checking its alerts on real days.
-- **Measure false confidence:** how often an aircraft reports good GPS quality while its position is false.
 - **Compare with ground-station positions**, which do not depend on the aircraft's GPS, where both exist.
-- **Refresh the atlas automatically** after each nightly run.
+- **Refit the coverage reference** as new receivers appear, so nightly days are judged against current traffic.
+- **Group the false paths by shape and speed** to see which places share the same pattern.
 
 ---
 

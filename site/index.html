@@ -17,7 +17,7 @@
   <canvas id="sky" role="img" aria-label="Replay of aircraft tracks around Delhi on the evening of 2 November 2025. One after another, 62 aircraft are shown on the same small circuits north-east of the city."></canvas>
   <div class="bar">
     <strong>Spoofed Skies</strong>
-    <nav aria-label="Sections"><a href="#border">Border</a><a href="#atlas">Map</a><a href="#places">All places</a><a href="#method">Method</a></nav>
+    <nav aria-label="Sections"><a href="#border">Border</a><a href="#atlas">Map</a><a href="story.html">Story</a><a href="#places">All places</a><a href="#method">Method</a></nav>
   </div>
   <div class="say">
     <h1>Where GPS lies to aircraft around India</h1>
@@ -82,6 +82,23 @@
     </div></div>
   </section>
 
+  <section class="wrap" id="trust">
+    <div class="test" style="margin-top:0">
+      <div>
+        <h2>Most of these aircraft said their GPS was fine</h2>
+        <p style="margin-top:22px">Aircraft broadcast a score for how far their own position can be trusted. Interference maps usually count the
+          aircraft whose score is poor. At the false positions, 56% sent a good score with at least half of the
+          reports they made from there.</p>
+        <p>So a good score does not show that a position is true, and a map built only on it can miss spoofing. Drawn from the same data,
+          such a map would have shown nothing near 15% of the false positions that had enough traffic around them to judge.</p>
+      </div>
+      <div>
+        <div id="trustChart"></div>
+        <details><summary>Show as a table</summary><div class="scroll" id="trustTable"></div></details>
+      </div>
+    </div>
+  </section>
+
   <section class="wrap">
     <div class="intro">
       <h2>Elsewhere: a burst at Delhi, repeats at Hyderabad, near-daily in Myanmar</h2>
@@ -133,6 +150,7 @@
         <ul>
           <li>Who is responsible, or where a transmitter is. The data holds neither, and this site does not guess.</li>
           <li>What happened where no volunteer receiver was listening, which is much of 2024 on the western border.</li>
+          <li>Every slow pull. A model trained to spot positions dragged away gradually found no case here shared by several aircraft, but a careful one could still hide.</li>
           <li>Whether any flight was in danger. The data shows positions, not what the crew saw or did.</li>
           <li>The exact side of the border for places within 10 km of it. The airspace boundaries are only good to a few kilometres.</li>
         </ul>

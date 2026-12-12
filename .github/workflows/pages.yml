@@ -23,6 +23,13 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Use the newest nightly data, when it covers more days than the committed file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download atlas-state --pattern data.json --output latest.json --repo "$GITHUB_REPOSITORY" || exit 0
+          if [[ "$(jq -r .end latest.json)" > "$(jq -r .end site/data.json)" ]]; then cp latest.json site/data.json; fi
+          jq -r '.end, .points' site/data.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

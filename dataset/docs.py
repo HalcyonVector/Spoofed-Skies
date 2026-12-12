@@ -20,7 +20,7 @@ FILES = {
         "lon": "Longitude of the cluster centre", "region": "west (western border), delhi, hyderabad, myanmar or other", "fir": FIR, "side": SIDE,
         "boundary_km": "Distance to India's airspace boundary, km", "aircraft": "Different aircraft shown there",
         "entries": "Flagged entries, see entries.parquet. One aircraft can have several", "held_share": "Share of entries where the aircraft stayed at the spot",
-        "nic_ok_share": "Share of entries with NIC 7 or better, meaning the aircraft reported good GPS quality", "alt_min_ft": "Lowest reported altitude",
+        "nic_ok_share": "Share of entries where NIC never fell below 7", "alt_min_ft": "Lowest reported altitude",
         "alt_max_ft": "Highest reported altitude", "origin_spread_km": "How far apart the aircraft were before they were moved, km. Empty when unknown"}),
     "sites.csv": ("Places where false positions were found, with coverage-adjusted rates.", {
         "site_id": "Identifier", "name": "Distance and direction from a nearby town", "lat": "Median latitude", "lon": "Median longitude", "fir": FIR,
@@ -32,7 +32,7 @@ FILES = {
         "time_utc": "Start of the entry", "sign": "What gave it away: jump, held (stayed still) or slow (too slow for a jet at that height)",
         "from_lat": "Last position before it, if recent", "from_lon": "Last position before it, if recent", "lat": "False latitude", "lon": "False longitude",
         "alt_baro_ft": "Barometric altitude, which does not depend on GPS", "ground_speed_kt": "Reported ground speed", "jump_km": "Distance moved, km",
-        "jump_kt": "Speed needed for that move, for jumps only", "nic_before": "NIC before (GPS quality, 0 to 11)", "nic_during": "NIC at the false position",
+        "jump_kt": "Speed needed for that move, for jumps only", "nic_before": "NIC before (GPS quality, 0 to 11)", "nic_during": "Lowest NIC at the false position",
         "held_s": "Seconds spent there"}),
     "events.csv": ("Jamming, spoofing and mixed events. Raw counts, not corrected for coverage.", {
         "event_id": "Identifier, unique together with date", "date": "UTC date", "start_utc": "Start", "end_utc": "End", "type": "jamming, spoofing or mixed (both close together)",

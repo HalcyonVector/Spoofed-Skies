@@ -108,7 +108,8 @@ def main() -> None:
     cd = pd.read_parquet(D / "coverage_cell_days.parquet")
     cd["day"] = cd["day"].astype(str)
     dens = pd.read_parquet(D / "border_density.parquet").set_index("day")["ac_hours"]
-    days = sorted(x.name[5:] for x in Path("data/points").glob("date=*"))
+    summary = pd.read_csv(D / "summary.csv")
+    days = sorted(summary["day"].astype(str))
     allday = [d.strftime("%Y-%m-%d") for d in pd.date_range(days[0], days[-1])]
     di = {d: i for i, d in enumerate(allday)}
     ph["region"] = region_of(ph)
@@ -156,15 +157,17 @@ def main() -> None:
         f"Around Delhi and Meerut, false positions appeared on {n_hit['delhi']} days, {nov} of them between late October and "
         f"mid-November 2025. Around Hyderabad they come back for a few days at a time, {n_hit['hyderabad']} in all. In Myanmar "
         f"they were found on {n_hit['myanmar']} days, but receivers there are too sparse to say what happened on the rest.")
+    trust = {r["region"]: r for r in json.loads((D / "false_confidence.json").read_text())}
+    trust = {k: {x: trust[k][x] for x in ("aircraft", "positions", "mostly_good", "lo", "hi")} for k in ("delhi", "west", "hyderabad", "myanmar", "all")}
     out = {
         "start": days[0], "end": days[-1], "days": len(days), "missing": sorted(set(allday) - have),
-        "flight_hours": int(pd.read_csv(D / "summary.csv")["flight_hours"].sum()),
+        "flight_hours": int(summary["flight_hours"].sum()),
         "points": len(ph), "excluded": int(bad.sum()), "point_days": int(ph["day"].nunique()),
         "by_side": ph["side"].value_counts().to_dict(),
         "events": ev["type"].value_counts().to_dict(),
         "sites": rows, "lanes": lanes, "months": months, "monthly": monthly,
         "west_box": {"lat": LAT, "lon": LON, "min_ac_hours": MIN_AC_HOURS, "days_tested": int(tr["day"].nunique())},
-        "trend": trend, "lull_text": lull_text, "else_text": else_text, "view": VIEW, "coast": coastline(), "firs": fir_lines(),
+        "trend": trend, "trust": trust, "lull_text": lull_text, "else_text": else_text, "view": VIEW, "coast": coastline(), "firs": fir_lines(),
         "places": {k: PLACES[k] for k in LABELLED},
     }
     txt = json.dumps(out, separators=(",", ":"), default=lambda x: x.item())

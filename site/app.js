@@ -168,6 +168,26 @@ function draw(D) {
     })));
   $("#lull").textContent = D.lull_text;
 
+  /* Share of aircraft reporting good GPS while shown at a false position */
+  const trust = [["all", "All false positions"], ["delhi", "Delhi and Meerut"], ["west", "Western border"], ["hyderabad", "Hyderabad"], ["myanmar", "Myanmar"]];
+  function drawTrust() {
+    const box = $("#trustChart"), W = Math.max(280, box.clientWidth), left = 8, right = W - 24, rowH = 66, H = trust.length * rowH + 28;
+    const X = (v) => left + v * (right - left), s = el("svg", { width: W, height: H, role: "img", "aria-label": "Share of aircraft that mostly reported good GPS quality at a false position" });
+    for (const v of [0, .25, .5, .75, 1]) s.append(el("line", { x1: X(v), x2: X(v), y1: 0, y2: H - 24, stroke: "var(--line)" }), el("text", { x: X(v), y: H - 6, "text-anchor": v ? "middle" : "start" }, pct(v)));
+    trust.forEach(([k, n], i) => {
+      const r = D.trust[k], y = i * rowH + 42;
+      s.append(el("text", { x: 0, y: y - 18, class: "strong head", style: "paint-order:stroke;stroke:var(--page);stroke-width:6px" }, n));
+      s.append(el("line", { x1: X(r.lo), x2: X(r.hi), y1: y, y2: y, stroke: "var(--hit)", "stroke-width": 3, "stroke-opacity": .45 }), el("circle", { cx: X(r.mostly_good), cy: y, r: 8, fill: "var(--hit)", stroke: "var(--page)", "stroke-width": 2 }));
+      s.append(el("text", { x: X(r.hi) + 14, y: y + 5, class: "strong val" }, pct(r.mostly_good)));
+      const hit = el("rect", { x: 0, y: y - 36, width: W, height: rowH, fill: "transparent" });
+      hover(hit, `${n}\n${pct(r.mostly_good)} of ${num(r.aircraft)} aircraft\n95% interval: ${pct(r.lo)} to ${pct(r.hi)}`);
+      s.append(hit);
+    });
+    box.replaceChildren(s);
+  }
+  $("#trustTable").append(table(["Place", "Mostly good score", "95% interval", "Aircraft", "False positions"],
+    trust.map(([k, n]) => { const r = D.trust[k]; return [n, pct(r.mostly_good), `${pct(r.lo)} to ${pct(r.hi)}`, num(r.aircraft), num(r.positions)]; })));
+
   /* Map: real traffic as the backdrop, circles on top, with animated views and a month slider */
   const K = Math.cos(22 * Math.PI / 180), px = (lon) => lon * K * 100, py = (lat) => -lat * 100;
   const VIEWS = [["All", [6, 36.5, 66.5, 100.4]], ["Western border", [28.9, 33.4, 72, 77]], ["Delhi", [27.7, 30, 75.8, 79]], ["Myanmar", [13.4, 23, 93.5, 100.4]]];
@@ -419,7 +439,7 @@ function draw(D) {
   $("#excluded").textContent = `${D.excluded} candidate positions were left out as data errors: normal landings whose previous broadcast position was wrong. `
     + `${D.missing.map(nice).join(" and ")} ${D.missing.length === 1 ? "has" : "have"} no archive, and 5 May 2026 has almost no data.`;
 
-  const sized = () => { drawCalendar(); drawTrend(); drawDetail(); drawMap(); drawLanes(); drawEvents(); };
+  const sized = () => { drawCalendar(); drawTrend(); drawTrust(); drawDetail(); drawMap(); drawLanes(); drawEvents(); };
   sized();
   drawSites();
   let timer, last = innerWidth;
