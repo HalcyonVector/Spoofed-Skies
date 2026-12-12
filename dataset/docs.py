@@ -96,6 +96,8 @@ def write_docs(out: Path, owner: str) -> None:
     (out / "DATA_DICTIONARY.md").write_text("".join(dic), encoding="utf8")
     meta = {"title": TITLE, "id": f"{owner}/india-gnss-spoofing-ads-b", "subtitle": SUBTITLE, "description": body,
             "licenses": [{"name": "ODbL-1.0"}], "keywords": ["aviation", "india", "geospatial analysis", "time series analysis", "signal processing"],
+            "expectedUpdateFrequency": "never",
+            "userSpecifiedSources": "adsb.lol globe history (https://github.com/adsblol/globe_history_2026), ODbL 1.0. Airspace codes: VATSpy Data Project, CC BY-SA 4.0.",
             "resources": res}
     assert 6 <= len(TITLE) <= 50 and 20 <= len(SUBTITLE) <= 80
     (out / "dataset-metadata.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf8")
