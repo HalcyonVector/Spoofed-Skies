@@ -21,7 +21,7 @@ from studies.summarise_starter import _assign, sites, with_coverage  # noqa: E40
 
 D, OUT = Path("data/derived"), Path("site/data.json")
 COAST = Path("data/ref/ne_50m_coastline.geojson")  # Natural Earth, public domain
-VIEW = (5.0, 38.0, 66.0, 102.0)  # south, north, west, east
+VIEW = (5.0, 38.0, 66.0, 100.5)  # south, north, west, east
 
 # Places used only to describe where a false position sits
 PLACES = {
@@ -134,11 +134,6 @@ def main() -> None:
             ok = set(t.index[t["seen"] / t["expected"] >= 0.5]) if name != "myanmar" else set()
         lanes[name] = "".join("3" if d in hit else "0" if d not in have else "2" if d in ok else "1" for d in allday)
 
-    cs = cd[cd["status"] != "sparse"].groupby(["cell_lat", "cell_lon"])["status"].agg(lambda s: (s == "observed").sum())
-    s, n, w, e = VIEW
-    cover = [[float(a), float(b), round(v / len(days), 2)] for (a, b), v in cs.items()
-             if v > 0 and s <= a < n and w <= b < e]
-
     ev["month"] = pd.to_datetime(ev["day"].astype(str)).dt.strftime("%Y-%m")
     months = sorted({d[:7] for d in allday})
     monthly = {t: ev[ev["type"] == t].groupby("month").size().reindex(months, fill_value=0).tolist()
@@ -160,7 +155,7 @@ def main() -> None:
         "points": len(ph), "excluded": int(bad.sum()), "point_days": int(ph["day"].nunique()),
         "by_side": ph["side"].value_counts().to_dict(),
         "events": ev["type"].value_counts().to_dict(),
-        "sites": rows, "lanes": lanes, "cover": cover, "months": months, "monthly": monthly,
+        "sites": rows, "lanes": lanes, "months": months, "monthly": monthly,
         "west_box": {"lat": LAT, "lon": LON, "min_ac_hours": MIN_AC_HOURS, "days_tested": int(tr["day"].nunique())},
         "trend": trend, "lull_text": lull_text, "else_text": else_text, "view": VIEW, "coast": coastline(), "firs": fir_lines(),
         "places": {k: PLACES[k] for k in LABELLED},

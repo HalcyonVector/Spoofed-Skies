@@ -1,4 +1,5 @@
 "use strict";
+{
 const NS = "http://www.w3.org/2000/svg";
 const $ = (s) => document.querySelector(s);
 const el = (tag, at = {}, text) => {
@@ -19,7 +20,7 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const nice = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MON[m - 1]} ${y}`; };
 const monthName = (ym) => `${MON[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;
 const SIDES = {
-  border: ["Within 10 km of India's airspace boundary", "var(--border)", "Boundary"],
+  border: ["Within 10 km of India's airspace boundary", "var(--hit)", "Boundary"],
   india: ["Inside Indian airspace", "var(--india)", "India"],
   outside: ["Outside Indian airspace", "var(--outside)", "Outside"],
 };
@@ -71,7 +72,7 @@ fetch("data.json")
   .then(draw)
   .catch((e) => {
     console.error(e);
-    $(".lede").textContent = "The atlas data could not be loaded. Serve this folder over HTTP and reload the page.";
+    $("#figures").textContent = "The atlas data could not be loaded. Serve this folder over HTTP and reload the page.";
   });
 
 function draw(D) {
@@ -90,32 +91,42 @@ function draw(D) {
   document.querySelectorAll("a[href^=http]").forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
 
   for (const [v, l] of [
+    [`${pct(T.rise.uniform.share[0])} to ${pct(T.rise.uniform.share[1])}`, "of western border days had a false position: winter 2023-24 against March 2025 onward, at equal traffic"],
     [num(D.points), "false positions found, each place counted once a day"],
     [num(D.point_days), `days with at least one, out of ${num(D.days)}`],
-    [`${pct(T.rise.uniform.share[0])} to ${pct(T.rise.uniform.share[1])}`, "of western border days affected, before April 2024 and after, at equal traffic"],
-    [num(D.events.jamming), "jamming events, where GPS quality collapsed but no false position was found"],
+    [num(D.events.jamming), "jamming events, where GPS quality collapsed without a false position"],
   ]) {
     const d = html("div");
     d.append(html("dt", "", l), html("dd", "", v));
     $("#figures").append(d);
   }
 
-  /* Western border calendar: one row per month, one square per day */
+  /* Western border calendar: a column per month on wide screens, a row per month on phones */
   legend($("#laneLegend"), [3, 2, 1, 0].map((k) => STATE[k]));
   function drawCalendar() {
-    const box = $("#calendar"), L = 66, R = 60, top = 18, h = 15, row = h + 2;
-    const step = Math.max(17, Math.floor((box.clientWidth - L - R - 8) / 31)), end = L + 31 * step + 8;
-    const cal = el("svg", { width: end + R, height: top + D.months.length * row + 2, role: "img", "aria-label": "Western border, one square per day" });
-    [1, 5, 10, 15, 20, 25, 30].forEach((d) => cal.append(el("text", { x: L + (d - 1) * step + (step - 2) / 2, y: 11, "text-anchor": "middle" }, d)));
-    cal.append(el("text", { x: end, y: 11 }, "Found on"));
+    const box = $("#calendar"), W = box.clientWidth, wide = W > 760, M = D.months.length;
+    const L = wide ? 30 : 62, top = wide ? 30 : 18, g = wide ? 2 : 1.5;
+    const cw = wide ? (W - L) / M : (W - L - 28) / 31, ch = wide ? 15 : 11;
+    const H = wide ? top + 31 * ch + 44 : top + M * ch + 4;
+    const cal = el("svg", { width: W, height: H, role: "img", "aria-label": "Western border, one block per day" });
+    const found = D.months.map((m, r) => count(D.lanes.west, "3", Math.max(0, at(m + "-01")), r + 1 < M ? at(D.months[r + 1] + "-01") : nDays));
+    const days = wide ? [1, 5, 10, 15, 20, 25, 30] : [1, 10, 20, 30];
+    for (const d of days) cal.append(wide ? el("text", { x: L - 8, y: top + (d - .5) * ch + 4, "text-anchor": "end" }, d) : el("text", { x: L + (d - .5) * cw, y: 11, "text-anchor": "middle" }, d));
     D.months.forEach((m, r) => {
-      const y = top + r * row + 12, a = Math.max(0, at(m + "-01")), b = r + 1 < D.months.length ? at(D.months[r + 1] + "-01") : nDays;
-      const n = count(D.lanes.west, "3", a, b);
-      cal.append(el("text", { x: 0, y, class: m.endsWith("-01") || !r ? "strong" : "" }, monthName(m)), el("text", { x: end, y }, n === 1 ? "1 day" : `${n} days`));
+      const jan = m.endsWith("-01") || !r;
+      if (wide) {
+        cal.append(el("text", { x: L + r * cw, y: 10, class: "strong" }, jan ? m.slice(0, 4) : ""), el("text", { x: L + r * cw, y: 23, style: "font-size:10px" }, MON[+m.slice(5) - 1].slice(0, cw < 25 ? 1 : 3)));
+        cal.append(el("text", { x: L + (r + .5) * cw - 1, y: top + 31 * ch + 16, "text-anchor": "middle", class: found[r] ? "strong" : "" }, found[r]));
+      } else {
+        const y = top + (r + 1) * ch - 2;
+        if (jan || +m.slice(5) % 3 === 1) cal.append(el("text", { x: 0, y, class: jan ? "strong" : "", style: "font-size:11px" }, jan ? monthName(m) : MON[+m.slice(5) - 1]));
+        cal.append(el("text", { x: W, y, "text-anchor": "end", style: "font-size:10px" }, found[r] || ""));
+      }
     });
+    if (wide) cal.append(el("text", { x: L, y: top + 31 * ch + 36 }, "Days each month with a false position"));
     for (let i = 0; i < nDays; i++) {
-      const d = iso(i), s = D.lanes.west[i];
-      const c = el("rect", { x: L + (+d.slice(8) - 1) * step, y: top + D.months.indexOf(d.slice(0, 7)) * row, width: step - 2, height: h, rx: 2, fill: s === "0" ? "transparent" : STATE[s][1] });
+      const d = iso(i), s = D.lanes.west[i], m = D.months.indexOf(d.slice(0, 7)), n = +d.slice(8) - 1;
+      const c = el("rect", { x: L + (wide ? m : n) * cw, y: top + (wide ? n : m) * ch, width: cw - g, height: ch - g, rx: 1.5, fill: s === "0" ? "transparent" : STATE[s][1] });
       if (s === "0") c.setAttribute("stroke", "var(--axis)");
       hover(c, `${nice(d)}\n${STATE[s][0]}`);
       cal.append(c);
@@ -128,107 +139,171 @@ function draw(D) {
   function drawTrend() {
     const box = $("#trend");
     box.textContent = "";
-    const W = Math.max(280, box.clientWidth), narrow = W < 620, left = narrow ? 10 : 300, right = W - 22;
-    const rowH = narrow ? 70 : 50, H = tests.length * rowH + 34, X = (v) => left + v * (right - left);
-    const s = el("svg", { width: W, height: H, role: "img", "aria-label": "Share of days with a false position, before and after April 2024" });
+    const W = Math.max(280, box.clientWidth), left = 16, right = W - 24;
+    const rowH = 92, H = tests.length * rowH + 30, X = (v) => left + v * (right - left);
+    const s = el("svg", { width: W, height: H, role: "img", "aria-label": "Share of days with a false position, winter 2023-24 and March 2025 onward" });
     for (const v of [0, .25, .5, .75, 1]) {
-      s.append(el("line", { x1: X(v), x2: X(v), y1: 4, y2: H - 24, stroke: "var(--line)" }));
-      s.append(el("text", { x: X(v), y: H - 8, "text-anchor": "middle" }, pct(v)));
+      s.append(el("line", { x1: X(v), x2: X(v), y1: 0, y2: H - 24, stroke: "var(--line)" }), el("text", { x: X(v), y: H - 6, "text-anchor": "middle" }, pct(v)));
     }
     tests.forEach(([k, label], i) => {
-      const r = T.rise[k], y = i * rowH + (narrow ? 52 : 32);
-      s.append(el("text", { x: narrow ? left - 6 : 0, y: narrow ? y - 30 : y + 4, class: "strong" }, label));
-      s.append(el("line", { x1: X(r.share[0]), x2: X(r.share[1]), y1: y, y2: y, stroke: "var(--axis)", "stroke-width": 2 }));
+      const r = T.rise[k], y = i * rowH + 62, t = el("text", { x: 0, y: y - 38, class: "strong head" }, label);
+      s.append(t, el("line", { x1: X(r.share[0]), x2: X(r.share[1]), y1: y, y2: y, stroke: "var(--hit)", "stroke-width": 3, "stroke-opacity": .45 }));
       r.share.forEach((v, j) => {
-        s.append(el("circle", { cx: X(v), cy: y, r: 6, fill: j ? "var(--hit)" : "var(--clear)", stroke: "var(--surface)", "stroke-width": 2 }));
-        s.append(el("text", { x: X(v), y: y - 11, "text-anchor": "middle" }, pct(v)));
+        s.append(el("circle", { cx: X(v), cy: y, r: 9, fill: j ? "var(--hit)" : "var(--before)", stroke: "var(--page)", "stroke-width": 2 }));
+        s.append(el("text", { x: X(v), y: y - 15, "text-anchor": "middle", class: "strong val" }, pct(v)));
       });
-      const hit = el("rect", { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: "transparent" });
-      hover(hit, `${label}\nNov 2023 to Mar 2024: ${pct(r.share[0])} of ${r.days[0]} days\nApr 2024 onward: ${pct(r.share[1])} of ${r.days[1]} days\nRise: ${points(r.diff_ci)} (95% interval)`);
+      const hit = el("rect", { x: 0, y: y - 52, width: W, height: rowH, fill: "transparent" });
+      hover(hit, `${label}\nDec 2023 to Feb 2024: ${pct(r.share[0])} of ${r.days[0]} days\nMar 2025 onward: ${pct(r.share[1])} of ${r.days[1]} days\nRise: ${points(r.diff_ci)} (95% interval)`);
       s.append(hit);
     });
     const ul = html("ul", "legend");
-    legend(ul, [["November 2023 to March 2024", "var(--clear)"], ["April 2024 onward", "var(--hit)"]], true);
+    legend(ul, [["December 2023 to February 2024", "var(--before)"], ["March 2025 onward", "var(--hit)"]], true);
     box.append(ul, s);
   }
   $("#trendTable").append(table(
-    ["Days with a false position", "To Mar 2024", "From Apr 2024", "Rise, 95% interval", "Aircraft caught per day"],
+    ["Days with a false position", "Dec 2023 to Feb 2024", "From Mar 2025", "Rise, 95% interval", "Aircraft caught per day"],
     tests.map(([k, l]) => {
       const r = T.rise[k];
       return [l, pct(r.share[0]), pct(r.share[1]), points(r.diff_ci), `${r.victims[0].toFixed(1)}, then ${r.victims[1].toFixed(1)}`];
     })));
   $("#lull").textContent = D.lull_text;
 
-  /* Map */
+  /* Map: real traffic as the backdrop, circles on top, with animated views and a month slider */
   const K = Math.cos(22 * Math.PI / 180), px = (lon) => lon * K * 100, py = (lat) => -lat * 100;
-  const VIEWS = [["All", [6, 36.5, 66.5, 101.5]], ["Western border", [28.6, 33.6, 71.2, 77.4]], ["Delhi", [27.6, 30, 75.6, 79.2]], ["Myanmar", [13.2, 23.2, 92, 101.5]]];
+  const VIEWS = [["All", [6, 36.5, 66.5, 100.4]], ["Western border", [28.9, 33.4, 72, 77]], ["Delhi", [27.7, 30, 75.8, 79]], ["Myanmar", [13.4, 23, 93.5, 100.4]]];
   const path = (pts) => "M" + pts.map(([a, o]) => px(o).toFixed(1) + "," + py(a).toFixed(1)).join("L");
-  let view = 0, picked = D.sites.find((s) => s.region === "west").id;
+  const map = $("#map"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const monthly = D.months.map((m, i) => [Math.max(0, at(m + "-01")), i + 1 < D.months.length ? at(D.months[i + 1] + "-01") : nDays]);
+  let view = 0, picked = D.sites.find((s) => s.region === "west").id, cam = null, fly = 0, month = D.months.length;
+  for (const x of D.sites) x.by = monthly.map(([a, b]) => x.active.filter((i) => i >= a && i < b).length);
   VIEWS.forEach(([n], i) => {
     const b = html("button", "", n);
     b.type = "button";
-    b.setAttribute("aria-pressed", i === view);
-    b.onclick = () => {
-      view = i;
-      [...$("#views").children].forEach((c, j) => c.setAttribute("aria-pressed", j === i));
-      drawMap();
-    };
+    b.onclick = () => { view = i; press(); flyTo(fit(i)); };
     $("#views").append(b);
   });
+  const press = () => [...$("#views").children].forEach((c, j) => c.setAttribute("aria-pressed", j === view));
+  press();
   legend($("#mapLegend"), Object.values(SIDES).map((s) => [s[0], s[1]]), true);
 
-  function drawMap() {
-    const m = $("#map"), W = m.parentNode.clientWidth, [s, n, w, e] = VIEWS[view][1];
-    const H = Math.round(Math.min(640, W * (n - s) / ((e - w) * K)));
-    const u = Math.max((px(e) - px(w)) / W, (py(s) - py(n)) / H); // map units per screen pixel
-    const cx = (px(w) + px(e)) / 2, cy = (py(s) + py(n)) / 2;
-    m.textContent = "";
-    m.setAttribute("viewBox", `${cx - W * u / 2} ${cy - H * u / 2} ${W * u} ${H * u}`);
-    m.style.height = H + "px";
-    for (const [a, o, v] of D.cover) {
-      m.append(el("rect", { x: px(o), y: py(a + .5), width: .5 * K * 100, height: 50, fill: `rgba(var(--cover),${(v * .3).toFixed(3)})` }));
-    }
-    for (const c of D.coast) m.append(el("path", { d: path(c), fill: "none", stroke: "var(--ink2)", "stroke-width": u, "stroke-opacity": .7 }));
-    for (const f of D.firs) for (const r of f.rings) {
-      m.append(el("path", { d: path(r) + "Z", fill: "none", stroke: "var(--fir)", "stroke-width": (f.india ? 1.4 : .6) * u }));
-    }
-    for (const x of [...D.sites].sort((a, b) => b.days - a.days)) {
-      const c = el("circle", {
-        class: "site" + (x.id === picked ? " on" : ""), cx: px(x.lon), cy: py(x.lat), r: (4 + Math.sqrt(x.days) * .62) * u,
-        fill: SIDES[x.side][1], tabindex: 0, role: "button", "aria-label": `${x.name}, ${x.days} days`, "vector-effect": "non-scaling-stroke",
-      });
-      const pick = () => {
-        picked = x.id;
-        m.querySelectorAll(".on").forEach((q) => q.classList.remove("on"));
-        c.classList.add("on");
-        drawDetail();
-      };
-      hover(c, `${x.name}\n${x.days} days`);
-      c.onclick = pick;
-      c.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } };
-      m.append(c);
-    }
-    for (const [p, [a, o]] of Object.entries(D.places)) {
-      if (a < s || a > n || o < w || o > e) continue;
-      m.append(el("circle", { cx: px(o), cy: py(a), r: 2 * u, fill: "var(--ink)", "pointer-events": "none" }));
-      const t = el("text", { class: "place", x: px(o) + 6 * u, y: py(a) + 4 * u, "pointer-events": "none" }, p);
-      t.style.fontSize = 12 * u + "px";
-      t.style.strokeWidth = 3 * u + "px";
-      m.append(t);
+  const [vs, vn, vw, ve] = D.view;
+  map.append(el("image", { href: "traffic.webp", x: px(vw), y: py(vn), width: px(ve) - px(vw), height: py(vs) - py(vn), preserveAspectRatio: "none" }));
+  const lines = [], circles = [], labels = [];
+  const line = (d, colour, w, o) => { const p = el("path", { d, fill: "none", stroke: colour, "stroke-opacity": o, "vector-effect": "non-scaling-stroke", "stroke-width": w }); lines.push(p); map.append(p); };
+  for (const c of D.coast) line(path(c), "#9db2c1", 1, .55);
+  for (const f of D.firs) for (const r of f.rings) line(path(r) + "Z", f.india ? "#9db2c1" : "#3a5468", f.india ? 1 : .7, f.india ? .75 : .8);
+  for (const x of [...D.sites].sort((a, b) => b.days - a.days)) {
+    const c = el("circle", {
+      class: "site" + (x.id === picked ? " on" : ""), cx: px(x.lon), cy: py(x.lat), fill: SIDES[x.side][1], tabindex: 0, role: "button",
+      "aria-label": `${x.name}, ${x.days} days`, "vector-effect": "non-scaling-stroke", "stroke-width": 1.5,
+    });
+    const pick = () => {
+      picked = x.id;
+      map.querySelectorAll(".on").forEach((q) => q.classList.remove("on"));
+      c.classList.add("on");
+      drawDetail();
+    };
+    hover(c, () => month < D.months.length ? `${x.name}\n${x.by[month]} days in ${monthName(D.months[month])}` : `${x.name}\n${x.days} days`);
+    c.addEventListener("click", pick);
+    c.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
+    circles.push([c, x]);
+    map.append(c);
+  }
+  for (const [p, [a, o]] of Object.entries(D.places)) {
+    const c = el("circle", { cx: px(o), cy: py(a), fill: "var(--ink)", "pointer-events": "none" }), t = el("text", { class: "place", "pointer-events": "none" }, p);
+    labels.push([c, t, px(o), py(a)]);
+    map.append(c, t);
+  }
+  // keep the view clear of the side panel on wide screens
+  const panel = () => innerWidth > 760 ? $("#detail").offsetWidth + 30 : 0;
+  function fit(i) {
+    const [s, n, w, e] = VIEWS[i][1], W = map.clientWidth - panel(), foot = panel() ? 76 : 0, H = map.clientHeight - foot, u = Math.max((px(e) - px(w)) / W, (py(s) - py(n)) / H);
+    return { x: (px(w) + px(e)) / 2 + panel() * u / 2, y: (py(s) + py(n)) / 2 + foot * u / 2, u };
+  }
+  function place(c) {
+    cam = c;
+    map.classList.remove("months");
+    const { x, y, u } = c, W = map.clientWidth, H = map.clientHeight;
+    map.setAttribute("viewBox", `${x - W * u / 2} ${y - H * u / 2} ${W * u} ${H * u}`);
+    sizeSites();
+    for (const [d, t, a, b] of labels) {
+      d.setAttribute("r", 2.2 * u);
+      t.setAttribute("x", a + 7 * u); t.setAttribute("y", b + 4.5 * u);
+      t.style.fontSize = 13 * u + "px"; t.style.strokeWidth = 3.5 * u + "px";
     }
   }
+  function sizeSites() {
+    const all = month >= D.months.length;
+    for (const [c, x] of circles) {
+      const n = all ? x.days : x.by[month];
+      c.setAttribute("r", n ? (all ? 4 + Math.sqrt(n) * .75 : 4 + Math.sqrt(n) * 2.6) * cam.u : 0);
+      c.setAttribute("tabindex", n ? 0 : -1);
+    }
+  }
+  function flyTo(to) {
+    cancelAnimationFrame(fly);
+    if (calm) return place(to);
+    const from = cam, t0 = performance.now();
+    map.classList.remove("months");
+    const step = (now) => {
+      const q = Math.min(1, (now - t0) / 900), e = q < .5 ? 4 * q ** 3 : 1 - (-2 * q + 2) ** 3 / 2, u = from.u * (to.u / from.u) ** e;
+      const m = Math.abs(to.u - from.u) < 1e-6 ? e : (u - from.u) / (to.u - from.u);
+      place({ u, x: from.x + (to.x - from.x) * m, y: from.y + (to.y - from.y) * m });
+      if (q < 1) fly = requestAnimationFrame(step);
+    };
+    fly = requestAnimationFrame(step);
+  }
+  const zoom = (f) => flyTo({ ...cam, u: Math.max(.12, Math.min(fit(0).u, cam.u * f)) });
+  $("#zin").onclick = () => zoom(.55);
+  $("#zout").onclick = () => zoom(1.8);
+  map.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" || e.target.classList.contains("site")) return;
+    cancelAnimationFrame(fly);
+    let { clientX: a, clientY: b } = e;
+    map.setPointerCapture(e.pointerId);
+    map.classList.add("drag");
+    const move = (m) => { place({ u: cam.u, x: cam.x - (m.clientX - a) * cam.u, y: cam.y - (m.clientY - b) * cam.u }); a = m.clientX; b = m.clientY; };
+    const up = () => { map.removeEventListener("pointermove", move); map.classList.remove("drag"); };
+    map.addEventListener("pointermove", move);
+    map.addEventListener("pointerup", up, { once: true });
+    map.addEventListener("pointercancel", up, { once: true });
+  });
+  const drawMap = () => { cancelAnimationFrame(fly); place(fit(view)); };
+
+  const slider = $("#month"), mplay = $("#mplay");
+  let timerM = 0;
+  slider.max = D.months.length;
+  function setMonth(i) {
+    month = i;
+    slider.value = i;
+    $("#mlabel").textContent = i < D.months.length ? monthName(D.months[i]) : "All days";
+    slider.setAttribute("aria-valuetext", $("#mlabel").textContent);
+    map.classList.add("months");
+    if (cam) sizeSites();
+  }
+  function stop() { clearInterval(timerM); timerM = 0; mplay.innerHTML = ICON.play; mplay.setAttribute("aria-label", "Play month by month"); }
+  slider.oninput = () => { stop(); setMonth(+slider.value); };
+  mplay.onclick = () => {
+    if (timerM) return stop();
+    if (month >= D.months.length) setMonth(0);
+    mplay.innerHTML = ICON.pause;
+    mplay.setAttribute("aria-label", "Pause");
+    timerM = setInterval(() => { setMonth(month + 1); if (month >= D.months.length) stop(); }, 550);
+  };
+  stop();
+  setMonth(D.months.length);
 
   /* One thin strip of days with year ticks */
   function lane(states, width, words) {
-    const s = el("svg", { width, height: 40, role: "img", "aria-label": "Timeline, one mark per day" }), w = width / nDays, d = {};
+    const s = el("svg", { width, height: 62, role: "img", "aria-label": "Timeline, one mark per day" }), w = width / nDays, d = {};
     const bw = Math.max(w, 1).toFixed(2);
-    for (let i = 0; i < nDays; i++) (d[states[i]] ??= []).push(`M${(i * w).toFixed(2)} 0h${bw}v20h-${bw}z`);
+    for (let i = 0; i < nDays; i++) (d[states[i]] ??= []).push(`M${(i * w).toFixed(2)} 0h${bw}v42h-${bw}z`);
     for (const k of ["1", "2", "3"]) if (d[k]) s.append(el("path", { d: d[k].join(""), fill: STATE[k][1] }));
     for (let y = 2024; y <= +D.end.slice(0, 4); y++) {
       const x = at(`${y}-01-01`) * w;
-      s.append(el("line", { x1: x, x2: x, y1: 20, y2: 25, stroke: "var(--axis)" }), el("text", { x, y: 37, "text-anchor": "middle" }, y));
+      s.append(el("line", { x1: x, x2: x, y1: 42, y2: 47, stroke: "var(--axis)" }), el("text", { x, y: 59, "text-anchor": "middle" }, y));
     }
-    const hit = el("rect", { width, height: 24, fill: "transparent" });
+    const hit = el("rect", { width, height: 46, fill: "transparent" });
     hover(hit, (e) => {
       const i = Math.max(0, Math.min(nDays - 1, Math.floor((e.clientX - hit.getBoundingClientRect().left) / w)));
       return `${nice(iso(i))}\n${(words || STATE)[states[i]][0]}`;
@@ -237,29 +312,42 @@ function draw(D) {
     return s;
   }
   function drawDetail() {
-    const x = D.sites.find((s) => s.id === picked), box = $("#detail");
-    const rate = x.rate === null ? "There were too few well-covered days to give a rate."
-      : `It was active on ${pct(x.rate)} of the ${num(x.observed)} days with good coverage.`;
-    const active = new Set(x.active), wrap = html("div", "scroll");
-    box.textContent = "";
-    box.append(html("h3", "", x.name), html("p", "", `Seen on ${num(x.days)} days between ${nice(x.first)} and ${nice(x.last)}. ${rate}`), wrap);
-    wrap.append(lane(Array.from({ length: nDays }, (_, i) => (active.has(i) ? "3" : "1")), Math.max(300, box.clientWidth), { 1: ["Not seen"], 3: ["Active"] }));
-    box.append(html("p", "cap", "Orange marks days it was active. Grey days may be quiet or simply not covered."));
+    const x = D.sites.find((s) => s.id === picked), box = $("#detail"), dl = html("dl"), where = html("p", "where"), sw = html("span", "sw dot");
+    sw.style.background = SIDES[x.side][1];
+    where.append(sw, SIDES[x.side][0]);
+    const facts = [[num(x.days), "days active"], [num(x.captures), "aircraft sightings there"]];
+    if (x.rate !== null) facts.push([x.rate < .005 ? "<1%" : pct(x.rate), `of the ${num(x.observed)} days with good coverage`]);
+    for (const [v, l] of facts) { const d = html("div"); d.append(html("dd", "", v), html("dt", "", l)); dl.append(d); }
+    box.replaceChildren(html("h3", "", x.name), where, dl);
+    // one small calendar per year, weeks across
+    const W = box.clientWidth - (innerWidth > 1000 ? 48 : 36), c = W / 54, active = new Set(x.active), years = [];
+    for (let y = +D.start.slice(0, 4); y <= +D.end.slice(0, 4); y++) years.push(y);
+    const s = el("svg", { width: W, height: years.length * (7 * c + 24), role: "img", "aria-label": "Days this place was active" });
+    years.forEach((y, r) => s.append(el("text", { x: 0, y: r * (7 * c + 24) + 11 }, y)));
+    const p = { off: [], on: [] };
+    for (let i = 0; i < nDays; i++) {
+      const d = new Date(t0 + i * 864e5), y = d.getUTCFullYear(), j = Date.UTC(y, 0, 1), n = Math.round((d - j) / 864e5) + new Date(j).getUTCDay();
+      p[active.has(i) ? "on" : "off"].push(`M${(Math.floor(n / 7) * c).toFixed(2)} ${((y - years[0]) * (7 * c + 24) + 17 + n % 7 * c).toFixed(2)}h${(c - 1).toFixed(2)}v${(c - 1).toFixed(2)}h-${(c - 1).toFixed(2)}z`);
+    }
+    s.append(el("path", { d: p.off.join(""), fill: "#1b3043" }), el("path", { d: p.on.join(""), fill: SIDES[x.side][1] }));
+    box.append(s, html("p", "cap", `First seen ${nice(x.first)}, last seen ${nice(x.last)}. Each block is a day and bright ones were active. The rest may be quiet or simply not covered.`));
+    if (x.rate === null) box.append(html("p", "cap", "Too few days had good coverage here to give a rate."));
   }
 
   /* Other regions */
   const reg = [["delhi", "Delhi and Meerut"], ["hyderabad", "Hyderabad"], ["myanmar", "Myanmar"]];
   const n3 = Object.fromEntries(reg.map(([k]) => [k, count(D.lanes[k], "3")]));
   $("#elseText").textContent = D.else_text;
+  legend($("#regLegend"), [3, 2, 1].map((k) => STATE[k]));
   function drawLanes() {
-    const box = $("#lanes"), ul = html("ul", "legend");
+    const box = $("#lanes");
     box.textContent = "";
-    legend(ul, [3, 2, 1].map((k) => STATE[k]));
-    box.append(ul);
     for (const [k, n] of reg) {
-      const h = html("h3", "", `${n}, ${n3[k]} days`);
-      h.style.margin = "14px 0 8px";
-      box.append(h, lane(D.lanes[k], Math.max(560, box.clientWidth - 42)));
+      const r = html("div", "region"), a = html("div"), b = html("div");
+      a.append(html("h3", "", n), html("span", "", `${n3[k]} days`));
+      r.append(a, b);
+      box.append(r);
+      b.append(lane(D.lanes[k], b.clientWidth));
     }
   }
 
@@ -271,7 +359,7 @@ function draw(D) {
       const box = html("div");
       box.append(html("h3", "", n), html("p", "", d));
       $("#events").append(box);
-      const v = D.monthly[k], W = box.clientWidth, H = 150, Lx = 34, max = Math.max(...v);
+      const v = D.monthly[k], W = box.clientWidth, H = 190, Lx = 38, max = Math.max(...v);
       const step = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find((q) => max / q <= 4), top = Math.ceil(max / step) * step;
       const s = el("svg", { width: W, height: H + 20, role: "img", "aria-label": `${n} events per month` }), bw = (W - Lx) / v.length;
       for (let y = 0; y <= top; y += step) {
@@ -330,7 +418,7 @@ function draw(D) {
   $("#excluded").textContent = `${D.excluded} candidate positions were left out as data errors: normal landings whose previous broadcast position was wrong. `
     + `${D.missing.map(nice).join(" and ")} ${D.missing.length === 1 ? "has" : "have"} no archive, and 5 May 2026 has almost no data.`;
 
-  const sized = () => { drawCalendar(); drawTrend(); drawMap(); drawDetail(); drawLanes(); drawEvents(); };
+  const sized = () => { drawCalendar(); drawTrend(); drawDetail(); drawMap(); drawLanes(); drawEvents(); };
   sized();
   drawSites();
   let timer, last = innerWidth;
@@ -340,4 +428,5 @@ function draw(D) {
     clearTimeout(timer);
     timer = setTimeout(sized, 150);
   });
+}
 }
