@@ -8,6 +8,8 @@ Built with Python, DuckDB, pandas and scikit-learn on open ADS-B data from adsb.
 
 **Live atlas:** [halcyonvector.github.io/Spoofed-Skies](https://halcyonvector.github.io/Spoofed-Skies/)
 
+**Dataset:** [India GNSS Spoofing and Jamming from ADS-B on Kaggle](https://www.kaggle.com/datasets/halcyonvector/india-gnss-spoofing-ads-b), with a [starter notebook](https://www.kaggle.com/code/halcyonvector/getting-started-false-gps-positions-around-india)
+
 ![Replay of 2 November 2025 over Delhi: real tracks in blue, with pink lines joining aircraft to the false point, and the two racetracks and triangle they all appeared to fly enlarged on the right](docs/screenshots/replay.png)
 
 ![Map of 95 recurring false positions over three years of real air traffic, with the daily history of the place 20 km north of Gurdaspur](docs/screenshots/atlas-map.png)
