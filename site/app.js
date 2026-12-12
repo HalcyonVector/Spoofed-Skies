@@ -228,7 +228,8 @@ function draw(D) {
     sizeSites();
     for (const [d, t, a, b] of labels) {
       d.setAttribute("r", 2.2 * u);
-      t.setAttribute("x", a + 7 * u); t.setAttribute("y", b + 4.5 * u);
+      const flip = a + 80 * u > x + W * u / 2 && a < x + W * u / 2; // keep names inside the right edge
+      t.setAttribute("text-anchor", flip ? "end" : "start"); t.setAttribute("x", a + (flip ? -7 : 7) * u); t.setAttribute("y", b + (flip ? 15 : 4.5) * u);
       t.style.fontSize = 13 * u + "px"; t.style.strokeWidth = 3.5 * u + "px";
     }
   }
