@@ -146,13 +146,10 @@ def main() -> None:
 
     tr = pd.read_parquet(D / "border_trend.parquet")
     trend = json.loads((D / "border_trend_summary.json").read_text())
-    u, n_hit = trend["lull"]["uniform"], {k: v.count("3") for k, v in lanes.items()}
+    n_hit = {k: v.count("3") for k, v in lanes.items()}
     nov = sum(1 for d in set(ph.loc[ph["region"] == "delhi", "day"]) if "2025-10-25" <= d <= "2025-11-15")
-    lull_text = (
-        f"July to September 2026 looks calmer, but the data cannot confirm it. Only {u['days'][1]} of those days had enough "
-        f"traffic to test, and false positions turned up on {u['share'][1]:.0%} of them, against {u['share'][0]:.0%} of the days around "
-        "them at equal traffic. When those surrounding days are matched area by area they show almost none either, so the "
-        "receivers may simply not have been listening where it shows.")
+    lull_text = ("Fewer turned up in August and September 2026, but receivers covered too little of the border then "
+                 "to call it a drop.")
     else_text = (
         f"Around Delhi and Meerut, false positions appeared on {n_hit['delhi']} days, {nov} of them between late October and "
         f"mid-November 2025. Around Hyderabad they come back for a few days at a time, {n_hit['hyderabad']} in all. In Myanmar "
