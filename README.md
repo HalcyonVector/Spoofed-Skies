@@ -27,7 +27,7 @@ Built with Python, DuckDB, pandas and scikit-learn on open ADS-B data from adsb.
 - **On 2 November 2025, 62 aircraft were shown flying the same tiny circuits near Delhi.** The false paths form two racetracks and a triangle a few kilometres across, flown at about 97 knots by airliners whose reported altitude ran up to 41,000 ft. False positions appeared around Delhi and Meerut on 9 days in three years, 7 of them between late October and mid-November 2025.
 - **The same places come back.** 95 false positions were seen on two or more days. On the western border, the one 20 km north of Gurdaspur was active on 45% of the days its airspace was well covered, and the one 19 km north-west of Jammu on 38%. A new one 25 km south of Jammu has been active on 55 days since 8 October 2026.
 - **Myanmar has false positions almost daily.** They were found on 747 days, but receivers are too sparse around most of these places to turn that into a rate.
-- **Overall:** 3,158 false positions, each place counted once a day, on 777 of 1,135 days. 170 were inside Indian airspace, 1,171 within 10 km of its boundary and 1,817 outside. The detectors also logged 10,400 jamming, 1,863 spoofing and 1,299 mixed events.
+- **Overall:** 3,158 false positions, each place counted once a day, on 777 of 1,135 days. 170 were inside Indian airspace, 1,171 within 10 km of its boundary and 1,817 outside. The detectors also logged 10,400 jamming, 1,860 spoofing and 1,298 mixed events.
 
 Problems found in the data, and what changed:
 
@@ -134,6 +134,14 @@ python -m detect.run 2025-11-01 --end 2025-11-15
 
 Results are written to `data/derived/`. To process a day from the original archive instead, run `python -m ingest.process_day 2025-11-05 --out data`.
 
+### Use the Results as a Dataset
+
+`dataset/build.py` turns the results into ten documented tables, including 60 days of tracks with every position marked true or false. Aircraft are given random numbers that change daily. [starter.ipynb](dataset/starter.ipynb) shows how to use them. Building needs the tables from the next section:
+
+```bash
+python -m dataset.build                    # data/kaggle/
+```
+
 ### Rebuild the Atlas
 
 This needs every day in `data/`, plus Natural Earth's [ne_50m_coastline.geojson](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_coastline.geojson) in `data/ref/`. List the days you have in a text file, one date per line:
@@ -183,6 +191,11 @@ Spoofed-Skies/
 ├── atlas/
 │   ├── build.py                # Writes site/data.json
 │   └── replay.py               # Writes the replay and the traffic backdrop
+├── dataset/
+│   ├── build.py                # Writes the public dataset
+│   ├── docs.py                 # Column descriptions and metadata
+│   ├── DESCRIPTION.md
+│   └── starter.ipynb           # Four worked examples
 ├── reference/                  # Airspace boundaries and their licence notice
 ├── site/                       # The published atlas
 ├── docs/screenshots/
@@ -231,7 +244,7 @@ The nightly workflow ingests and searches the previous day. The atlas itself is 
 ## Validation
 
 ```bash
-python -m pytest -q tests     # 25 tests
+python -m pytest -q tests     # 28 tests
 python -m eval.benchmark      # rules against Isolation Forest
 ```
 
@@ -248,7 +261,7 @@ python -m eval.benchmark      # rules against Isolation Forest
 
 The rules raise fewer false alarms but miss most slow drifts. The published results use the rules only, so spoofing that drags an aircraft away gradually is undercounted.
 
-**Tests** cover archive parsing, each detector and the situations that used to fool it, airspace lookup, the coverage model, traffic matching, and that the published replay contains no aircraft identity.
+**Tests** cover archive parsing, each detector and the situations that used to fool it, airspace lookup, the coverage model, traffic matching, and that neither the replay nor the dataset contains aircraft identity.
 
 ---
 

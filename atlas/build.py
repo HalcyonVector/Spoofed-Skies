@@ -63,6 +63,12 @@ def artefact(ph: pd.DataFrame) -> pd.Series:
     return ph["kinds"].str.fullmatch(r"jump:\d+") & ph["frozen_share"].eq(0) & ph["nic_high_share"].ge(0.8)
 
 
+def drop_events(ev: pd.DataFrame, bad: pd.DataFrame) -> pd.DataFrame:
+    """Leave out the events that came from excluded false positions."""
+    known = set(zip(bad["day"].astype(str), bad["lat"].round(3), bad["lon"].round(3)))
+    return ev[[k not in known for k in zip(ev["day"].astype(str), ev["phantom_lat"].round(3), ev["phantom_lon"].round(3))]].copy()
+
+
 def coastline() -> list:
     s, n, w, e = VIEW
     out = []
@@ -96,6 +102,7 @@ def main() -> None:
     ev = pd.read_parquet(D / "all_events.parquet")
     ph = pd.read_parquet(D / "all_phantoms.parquet")
     bad = artefact(ph)
+    ev = drop_events(ev, ph[bad])
     ph = _assign(ph[~bad])
     ph["day"] = ph["day"].astype(str)
     cd = pd.read_parquet(D / "coverage_cell_days.parquet")
