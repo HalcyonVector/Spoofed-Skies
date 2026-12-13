@@ -76,7 +76,7 @@ def main(argv=None) -> None:
     elif a.what == "add":
         add(a.day)
     elif a.what == "state":
-        print("\n".join([f"{D.as_posix()}/{n}.parquet" for n in STATE] + [f"{D.as_posix()}/summary.csv", f"{D.as_posix()}/border_trend_summary.json", f"{D.as_posix()}/false_confidence.json", "site/data.json"]))
+        print("\n".join([f"{D.as_posix()}/{n}.parquet" for n in STATE] + [f"{D.as_posix()}/summary.csv", f"{D.as_posix()}/border_trend_summary.json", f"{D.as_posix()}/false_confidence.json", f"{D.as_posix()}/replay-latest.json", "site/data.json"]))
     else:
         from atlas import build
         build.main()

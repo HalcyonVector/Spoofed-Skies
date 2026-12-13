@@ -45,6 +45,7 @@ jobs:
             if python -m ingest.process_day "$DAY" --out data; then
               bash .github/scripts/upload_day.sh "$DAY"
               python -m atlas.update add "$DAY"
+              python -m atlas.replay latest "$DAY" || echo "::warning::no replay for $DAY"
               for f in events phantoms jumps jam_cells; do
                 gh release upload "data-${DAY:0:7}" "data/derived/${f}_$DAY.parquet" --clobber
               done

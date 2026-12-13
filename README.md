@@ -10,7 +10,7 @@ Built with Python, DuckDB, pandas and scikit-learn on open ADS-B data from adsb.
 
 **Dataset:** [India GNSS Spoofing and Jamming from ADS-B on Kaggle](https://www.kaggle.com/datasets/halcyonvector/india-gnss-spoofing-ads-b), with a [starter notebook](https://www.kaggle.com/code/halcyonvector/getting-started-false-gps-positions-around-india)
 
-![Replay of 2 November 2025 over Delhi: real tracks in blue, with pink lines joining aircraft to the false point, and the two racetracks and triangle they all appeared to fly enlarged on the right](docs/screenshots/replay.png)
+![The opening replay of 12 December 2026: real tracks over Punjab in blue, pink lines joining aircraft to one false point west of Ludhiana, and the small ring they all appeared to fly enlarged on the right](docs/screenshots/replay.png)
 
 ![Map of 95 recurring false positions over three years of real air traffic, with the daily history of the place 20 km north of Gurdaspur](docs/screenshots/atlas-map.png)
 
@@ -26,6 +26,7 @@ Built with Python, DuckDB, pandas and scikit-learn on open ADS-B data from adsb.
 
 - **On the western border, false positions went from some days to nearly all of them.** Between Jammu and Sri Ganganagar, 48% of well-covered days between December 2023 and February 2024 had at least one, against 94% of well-covered days from March 2025 on. The year in between had too little coverage to judge.
 - **Better receivers do not explain it.** Each day was cut down to the traffic of a real early day and searched again. At equal traffic the share still rises from **40% to 93%** (95% interval for the rise: 41 to 65 points). Matching traffic by area, height and hour as well is so strict that it hides most detections, and the share still rises from 2% to 45% (37 to 48 points). Comparing only December to March gives the same conclusion, so it is not a seasonal effect.
+- **On 12 December 2026, 42 aircraft were shown at one new spot in Punjab.** For a little over two hours they appeared to circle at about 49 knots, within roughly 200 metres of a point 22 km west of Ludhiana and 100 km inside Indian airspace. No false position had been found there on any earlier day.
 - **On 2 November 2025, 62 aircraft were shown flying the same tiny circuits near Delhi.** The false paths form two racetracks and a triangle a few kilometres across, flown at about 97 knots by airliners whose reported altitude ran up to 41,000 ft. False positions appeared around Delhi and Meerut on 9 days in three years, 7 of them between late October and mid-November 2025.
 - **The same places come back.** 95 false positions were seen on two or more days. On the western border, the one 20 km north of Gurdaspur was active on 45% of the days its airspace was well covered, and the one 19 km north-west of Jammu on 38%. A new one 25 km south of Jammu has been active on 55 days since 8 October 2026.
 - **Most of these aircraft said their GPS was fine.** Of 36,645 aircraft sightings at false positions, 56% (95% interval 55% to 57%) reported a good quality score (NIC 7 or more) in at least half of their reports from there: 66% on the western border and 82% near Delhi, though Delhi rests on 185 sightings. Leaving out the first two minutes, in case an old score was carried over, gives 58%. An interference map built only on that score, from the same data, would have shown nothing within 100 km of 15% of the false positions that had enough traffic to judge.
@@ -47,7 +48,7 @@ Problems found in the data, and what changed:
 
 ### Opening Replay
 
-- The evening of 2 November 2025 over Delhi, rebuilt from 373 real tracks. Pink lines show aircraft being moved to the false point, and a magnified view collects the paths they appeared to fly.
+- The page opens on the newest day with at least eight aircraft at one false position in India or at its boundary, rebuilt from real tracks and refreshed by the nightly run. The evening of 2 November 2025 over Delhi is one click away. Pink lines show aircraft being moved to the false point, and a magnified view collects the paths they appeared to fly.
 - Play, pause or drag through the evening. The strip above the slider shows how many aircraft were at the false point at each moment.
 
 ### Western Border
@@ -168,7 +169,8 @@ python -m models.scan                      # the drift model over every day
 python -m studies.drift_search             # looks for slow drifts in the alarms
 python -m studies.false_confidence         # GPS quality at false positions
 python -m atlas.build                      # site/data.json
-python -m atlas.replay                     # site/replay.json and site/traffic.webp
+python -m atlas.replay                     # site/replay.json (Delhi) and site/traffic.webp
+python -m atlas.replay latest 2026-12-12   # the largest case of one day
 ```
 
 ---
@@ -264,7 +266,7 @@ How a false position is found:
 3. **Detect jamming separately.** An area is flagged when the share of aircraft reporting poor GPS quality passes a threshold, leaving out aircraft whose equipment is poor all day.
 4. **Account for coverage.** The aircraft seen in each area are compared with what normally flies there. Site rates count only days when at least half the expected traffic was seen.
 
-The nightly workflow looks for days the atlas does not have yet, ingests and searches each one, rebuilds the atlas data and publishes it. The combined tables are kept in the `atlas-state` release between runs, and a missed night is caught up by the next one. New days are judged against the coverage reference built from the whole archive. The equal-traffic test, the GPS quality study, the replay and the article are fixed results up to 10 December 2026.
+The nightly workflow looks for days the atlas does not have yet, ingests and searches each one, rebuilds the atlas data and the opening replay, and publishes both. The combined tables are kept in the `atlas-state` release between runs, and a missed night is caught up by the next one. New days are judged against the coverage reference built from the whole archive. The equal-traffic test, the GPS quality study, the Delhi replay and the article are fixed results up to 10 December 2026.
 
 ---
 

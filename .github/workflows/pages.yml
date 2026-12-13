@@ -30,6 +30,10 @@ jobs:
           gh release download atlas-state --pattern data.json --output latest.json --repo "$GITHUB_REPOSITORY" || exit 0
           if [[ "$(jq -r .end latest.json)" > "$(jq -r .end site/data.json)" ]]; then cp latest.json site/data.json; fi
           jq -r '.end, .points' site/data.json
+          gh release download atlas-state --pattern replay-latest.json --output latest.json --clobber --repo "$GITHUB_REPOSITORY" || exit 0
+          if [[ "$(jq -r .utc_day latest.json)" > "$(jq -r .utc_day site/replay-latest.json)" ]]; then cp latest.json site/replay-latest.json; fi
+          rm -f latest.json
+          jq -r '.utc_day, .where' site/replay-latest.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

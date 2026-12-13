@@ -14,22 +14,22 @@
 </head>
 <body>
 <header class="hero" id="hero">
-  <canvas id="sky" role="img" aria-label="Replay of aircraft tracks around Delhi on the evening of 2 November 2025. One after another, 62 aircraft are shown on the same small circuits north-east of the city."></canvas>
+  <canvas id="sky" role="img" aria-label="Replay of aircraft tracks around a false GPS position"></canvas>
   <div class="bar">
     <strong>Spoofed Skies</strong>
     <nav aria-label="Sections"><a href="#border">Border</a><a href="#atlas">Map</a><a href="story.html">Story</a><a href="#places">All places</a><a href="#method">Method</a></nav>
   </div>
   <div class="say">
     <h1>Where GPS lies to aircraft around India</h1>
-    <p>On the evening of 2 November 2025, <b>62 aircraft</b> were shown flying the same tiny
-      circuits in the sky outside Delhi. They were not there: a faked GPS signal had moved them. This is the open tracking
-      data from that evening.</p>
+    <p id="case"></p>
+    <div class="seg" id="cases" role="group" aria-label="Replay shown"></div>
+    <p class="fresh">Open tracking data up to <span data-f="end"></span>, checked for new days every day.</p>
   </div>
   <div class="deck">
     <button class="round" id="play" type="button" aria-label="Pause the replay"></button>
     <output id="clock"></output>
-    <div class="track"><canvas id="spark" aria-hidden="true"></canvas><input id="seek" type="range" min="0" step="10" aria-label="Time of evening"></div>
-    <div class="got"><span id="got">0</span> of 62 moved</div>
+    <div class="track"><canvas id="spark" aria-hidden="true"></canvas><input id="seek" type="range" min="0" step="10" aria-label="Time of the replay"></div>
+    <div class="got"><span id="got">0</span> of <span id="total"></span> moved</div>
   </div>
 </header>
 
@@ -155,7 +155,7 @@
           <li>The exact side of the border for places within 10 km of it. The airspace boundaries are only good to a few kilometres.</li>
         </ul>
         <p id="excluded"></p>
-        <p>In the opening replay, tracks are thinned and carry no aircraft identity. A pink line joins an aircraft's last
+        <p>The opening shows the newest day on which at least eight aircraft shared a false position in India or at its boundary. In the replays, tracks are thinned and carry no aircraft identity. A pink line joins an aircraft's last
           ordinary position to the false one when the two are less than 45 minutes apart.</p>
       </div>
     </div>

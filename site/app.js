@@ -86,7 +86,7 @@ function draw(D) {
   };
   const points = (ci) => `${Math.round(ci[0] * 100)} to ${Math.round(ci[1] * 100)} points`;
 
-  const fill = { days: num(D.days), range: `${nice(D.start)} to ${nice(D.end)}`, flight_hours: (D.flight_hours / 1e6).toFixed(1) + " million" };
+  const fill = { days: num(D.days), end: nice(D.end), range: `${nice(D.start)} to ${nice(D.end)}`, flight_hours: (D.flight_hours / 1e6).toFixed(1) + " million" };
   document.querySelectorAll("[data-f]").forEach((n) => { n.textContent = fill[n.dataset.f]; });
   document.querySelectorAll("a[href^=http]").forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
 
