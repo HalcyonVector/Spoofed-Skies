@@ -26,7 +26,7 @@ Built with Python, DuckDB, pandas and scikit-learn on open ADS-B data from adsb.
 
 - **On the western border, false positions went from some days to nearly all of them.** Between Jammu and Sri Ganganagar, 48% of well-covered days between December 2023 and February 2024 had at least one, against 94% of well-covered days from March 2025 on. The year in between had too little coverage to judge.
 - **Better receivers do not explain it.** Each day was cut down to the traffic of a real early day and searched again. At equal traffic the share still rises from **40% to 93%** (95% interval for the rise: 41 to 65 points). Matching traffic by area, height and hour as well is so strict that it hides most detections, and the share still rises from 2% to 45% (37 to 48 points). Comparing only December to March gives the same conclusion, so it is not a seasonal effect.
-- **On 12 December 2026, 42 aircraft were shown at one new spot in Punjab.** For a little over two hours they appeared to circle at about 49 knots, within roughly 200 metres of a point 22 km west of Ludhiana and 100 km inside Indian airspace. No false position had been found there on any earlier day.
+- **On 12 December 2026, 42 aircraft were shown at one new spot in Punjab.** For a little over two hours they appeared to circle at about 49 knots, within roughly 200 metres of a point 22 km west of Ludhiana and 100 km inside Indian airspace. No false position had been found there on any earlier day. No outside report has confirmed it so far.
 - **On 2 November 2025, 62 aircraft were shown flying the same tiny circuits near Delhi.** The false paths form two racetracks and a triangle a few kilometres across, flown at about 97 knots by airliners whose reported altitude ran up to 41,000 ft. False positions appeared around Delhi and Meerut on 9 days in three years, 7 of them between late October and mid-November 2025.
 - **The same places come back.** 95 false positions were seen on two or more days. On the western border, the one 20 km north of Gurdaspur was active on 45% of the days its airspace was well covered, and the one 19 km north-west of Jammu on 38%. A new one 25 km south of Jammu has been active on 55 days since 8 October 2026.
 - **Most of these aircraft said their GPS was fine.** Of 36,645 aircraft sightings at false positions, 56% (95% interval 55% to 57%) reported a good quality score (NIC 7 or more) in at least half of their reports from there: 66% on the western border and 82% near Delhi, though Delhi rests on 185 sightings. Leaving out the first two minutes, in case an old score was carried over, gives 58%. An interference map built only on that score, from the same data, would have shown nothing within 100 km of 15% of the false positions that had enough traffic to judge.
@@ -210,6 +210,7 @@ Spoofed-Skies/
 ├── eval/                       # Benchmarks, injected spoofing and known events
 ├── studies/
 │   ├── border_trend.py         # Is the rise real, or better coverage?
+│   ├── outside_checks.py       # Figures compared with outside reports
 │   ├── false_confidence.py     # Good GPS scores at false positions
 │   ├── drift_real.py           # The drift model on 40 real cases
 │   ├── drift_search.py         # Are there slow drifts in the archive?
@@ -273,8 +274,9 @@ The nightly workflow looks for days the atlas does not have yet, ingests and sea
 ## Validation
 
 ```bash
-python -m pytest -q tests     # 32 tests
+python -m pytest -q tests     # 36 tests
 python -m eval.drift_benchmark  # rules and models on injected spoofing
+python -m studies.outside_checks  # figures compared with outside reports
 ```
 
 **Known event.** The detectors recover the Delhi event of 5 November 2025 without being told where to look: 22 aircraft at 29.10 N, 77.60 E, less than 1 km from the point found by an earlier manual analysis.
@@ -292,6 +294,19 @@ The rules are credited when the aircraft jumps back at the end of a drift, so th
 
 **Real spoofing.** The drift model never trained on a real case. On 40 real days it found 83% of the 1,052 affected aircraft. Over the whole archive, leaving out its training days, it found 67% of the aircraft the rules had found, 459 more at the same places, and four false positions on days the rules had missed, all at places already known. These four are not added to the published counts.
 
+**Outside reports**, checked on 13 December 2026:
+
+| Case | What others reported | What this data shows | Result |
+|------|------|------|------|
+| Delhi, November 2025 | [Seven days](https://visionias.in/current-affairs/upsc-daily-news-summary/article/2025-11-07/the-hindu/security/airlines-report-severe-gps-spoofing-over-delhi-for-7-days) of severe spoofing within [60 nautical miles](https://www.businesstoday.in/latest/economy/story/dgca-looking-into-gps-spoofing-over-delhi-amid-aviation-safety-concerns-500993-2025-11-06) | The share of aircraft there with a poor GPS score was 15% to 35% on the seven days from 30 October to 5 November, against about 4% on other days | Agrees |
+| Myanmar, 1 March 2025 | [Stanford](https://web.stanford.edu/group/scpnt/gpslab/pubs/papers/Lo_ION_ITM_2026_Observations_of_Spoofing.pdf): 37 aircraft at a spot on the southern coast, and other spots | Also 37 aircraft there, but three spots around Naypyidaw were missed | Agrees in part |
+| Western border | Stanford: circles about 300 m wide at about 110 km/h. Government: [about 465 incidents](https://www.theweek.in/wire-updates/business/2025/03/20/del31-lsq-flights-gps-interference.html) from November 2023 to February 2025 | Two spots on 12 December 2026 were 306 m wide, at 108 and 109 km/h. Three spots Stanford found on 6 March 2025 were missed, as no receiver covered the area | Agrees in part |
+| Delhi, January and February 2026 | [623 cases of GPS interference](https://indusbusinessjournal.com/2026/03/airlines-report-623-gps-spoofing-incidents-in-delhi-airspace-during-first-two-months-of-2026/) reported by airlines | 88 jamming events, but no shared false position. The airline count does not separate spoofing from jamming | Agrees in part |
+| Hyderabad | [Named](https://www.dailypioneer.com/2025/india/govt-flags-nearly-2000-aircraft-gps-spoofing-incidents.html) by the government among affected airports, without dates | False positions on 21 days | General support |
+| Ludhiana, 12 December 2026 | No report found one day later | 42 aircraft at one spot | Not confirmed |
+
+Stanford also worked from aircraft broadcasts, so it is a separate analysis and not a separate kind of evidence. The seven-day figure comes from a summary of a report in The Hindu.
+
 **Tests** cover archive parsing, each detector and the situations that used to fool it, airspace lookup, the coverage model, traffic matching, and that neither the replay nor the dataset contains aircraft identity.
 
 ---
@@ -299,7 +314,7 @@ The rules are credited when the aircraft jumps back at the end of a drift, so th
 ## Honest Limitations
 
 - **Coverage decides what can be seen.** Receivers are run by volunteers and come and go. Much of 2024 on the western border, and most of Myanmar, is unknown rather than quiet.
-- **The early period is short.** The comparison rests on 58 well-covered days from 12 December 2023 to 19 February 2024, against 298 from 12 March 2025 on. When the change happened in between cannot be seen.
+- **The early period is short.** The comparison rests on 58 well-covered days from 12 December 2023 to 19 February 2024, against 298 from 12 March 2025 on. When the change happened in between cannot be seen here. [OPSGROUP](https://ops.group/dashboard/wp-content/uploads/2024/09/GPS-Spoofing-Technical-Guide-WG2024-OG2.pdf) and [Stanford](https://web.stanford.edu/group/scpnt/gpslab/pubs/papers/Lo_ION_ITM_2026_Observations_of_Spoofing.pdf) both place the start of daily spoofing around May 2024.
 - **A careful drift could still hide.** If speed and heading are faked to match the false track, the drift model catches about 30% of cases, unless GPS altitude shifts too.
 - **The drift model was improved after seeing the 40 real cases**, so its 83% there is likely a little generous. The archive-wide 67% is the safer figure.
 - **The benchmark is injected.** There is no public list of confirmed spoofing events for the region to score against.

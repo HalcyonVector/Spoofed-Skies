@@ -126,6 +126,12 @@ td .sw { display: inline-block; margin-right: 8px; }
 .signs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; margin: 0; padding: 0; list-style: none; }
 .signs svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin-bottom: 18px; }
 .signs p { color: var(--ink2); font-size: .94rem; margin: 0; }
+.checks { list-style: none; margin: clamp(40px, 5vw, 64px) 0 0; padding: 0; }
+.checks li { display: grid; grid-template-columns: 210px minmax(0, 1fr) minmax(0, 1fr); gap: 10px 40px; padding: 22px 0; border-top: 1px solid var(--line); }
+.checks h3 { margin: 0; }
+.checks h3 span { display: block; margin-top: 4px; font-size: .88rem; font-weight: 400; letter-spacing: 0; color: var(--ink2); }
+.checks p { margin: 0; font-size: .96rem; color: var(--ink2); }
+#checks .cap { font-size: .88rem; color: var(--ink2); border-top: 1px solid var(--line); padding-top: 18px; margin: 0; max-width: none; }
 .limits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 64px; margin-top: clamp(56px, 7vw, 88px); }
 .limits h3 { font-size: 1.45rem; line-height: 1.2; letter-spacing: -0.015em; }
 .limits ul { margin: 0; padding: 0; list-style: none; }
@@ -163,6 +169,7 @@ figcaption { margin-top: 16px; }
   .time { right: calc(var(--pad) + 320px); }
 }
 @media (max-width: 760px) {
+  .checks li { grid-template-columns: minmax(0, 1fr); }
   .intro, .test, .limits, .events, .fcols { grid-template-columns: minmax(0, 1fr); }
   .events p { min-height: 0; }
   .bar { padding: 16px var(--pad); }

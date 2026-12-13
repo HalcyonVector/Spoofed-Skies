@@ -188,6 +188,32 @@ function draw(D) {
   $("#trustTable").append(table(["Place", "Mostly good score", "95% interval", "Aircraft", "False positions"],
     trust.map(([k, n]) => { const r = D.trust[k]; return [n, pct(r.mostly_good), `${pct(r.lo)} to ${pct(r.hi)}`, num(r.aircraft), num(r.positions)]; })));
 
+  /* Poor GPS scores near Delhi, day by day, with the week airlines reported marked */
+  let checks = null;
+  function drawChecks() {
+    if (!checks) return;
+    const C = checks, box = $("#checkChart"), W = Math.max(280, box.clientWidth), L = 42, H = 270, top = 34, max = .4, bw = (W - L) / C.days.length;
+    const Y = (v) => H - v / max * (H - top), a = C.days.indexOf(C.week[0]), b = C.days.indexOf(C.week[1]);
+    const s = el("svg", { width: W, height: H + 24, role: "img", "aria-label": "Share of aircraft near Delhi with a poor GPS score, each day of October and November 2025. It is far higher from 30 October to 5 November." });
+    for (const v of [0, .1, .2, .3, .4]) s.append(el("line", { x1: L, x2: W, y1: Y(v), y2: Y(v), stroke: v ? "var(--line)" : "var(--axis)" }), el("text", { x: L - 8, y: Y(v) + 4, "text-anchor": "end" }, pct(v)));
+    C.days.forEach((d, i) => {
+      const on = i >= a && i <= b, x = L + i * bw;
+      s.append(el("rect", { x: x + 1, y: Y(C.share[i]), width: Math.max(1, bw - 2), height: H - Y(C.share[i]), rx: 1.5, fill: on ? "var(--hit)" : "var(--bar)" }));
+      const hit = el("rect", { x, y: 0, width: bw, height: H, fill: "transparent" });
+      hover(hit, `${nice(d)}\n${pct(C.share[i])} of ${num(C.aircraft[i])} aircraft`);
+      s.append(hit);
+      if (d.endsWith("-01") || d.endsWith("-15")) s.append(el("text", { x, y: H + 17 }, nice(d).slice(0, -5)));
+    });
+    const ul = html("ul", "legend");
+    legend(ul, [["30 October to 5 November", "var(--hit)"], ["Other days", "var(--bar)"]]);
+    box.replaceChildren(html("h3", "", "Aircraft near Delhi with a poor GPS score"), ul, s);
+  }
+  fetch("checks.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((C) => {
+    checks = C;
+    drawChecks();
+    $("#checkTable").append(table(["Day", "Poor score", "Aircraft near Delhi"], C.days.map((d, i) => [nice(d), pct(C.share[i]), num(C.aircraft[i])])));
+  }).catch((e) => { console.error(e); $("#checkChart").textContent = "This chart could not be loaded."; });
+
   /* Map: real traffic as the backdrop, circles on top, with animated views and a month slider */
   const K = Math.cos(22 * Math.PI / 180), px = (lon) => lon * K * 100, py = (lat) => -lat * 100;
   const VIEWS = [["All", [6, 36.5, 66.5, 100.4]], ["Western border", [28.9, 33.4, 72, 77]], ["Delhi", [27.7, 30, 75.8, 79]], ["Myanmar", [13.4, 23, 93.5, 100.4]]];
@@ -439,7 +465,7 @@ function draw(D) {
   $("#excluded").textContent = `${D.excluded} candidate positions were left out as data errors: normal landings whose previous broadcast position was wrong. `
     + `${D.missing.map(nice).join(" and ")} ${D.missing.length === 1 ? "has" : "have"} no archive, and 5 May 2026 has almost no data.`;
 
-  const sized = () => { drawCalendar(); drawTrend(); drawTrust(); drawDetail(); drawMap(); drawLanes(); drawEvents(); };
+  const sized = () => { drawCalendar(); drawTrend(); drawTrust(); drawChecks(); drawDetail(); drawMap(); drawLanes(); drawEvents(); };
   sized();
   drawSites();
   let timer, last = innerWidth;
