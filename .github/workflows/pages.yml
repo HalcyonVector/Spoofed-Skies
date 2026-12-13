@@ -34,6 +34,8 @@ jobs:
           if [[ "$(jq -r .utc_day latest.json)" > "$(jq -r .utc_day site/replay-latest.json)" ]]; then cp latest.json site/replay-latest.json; fi
           rm -f latest.json
           jq -r '.utc_day, .where' site/replay-latest.json
+      - name: Give scripts and styles a new address on each release, so browsers never mix old and new files
+        run: sed -i -E "s/(href|src)=\"([a-z]+\.(css|js))\"/\1=\"\2?v=${GITHUB_SHA::8}\"/" site/*.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
