@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>Kaggle cover</title>
+<!-- Kaggle cover: every place in sites.csv, sized by the days it was active, over the air traffic received.
+     Kaggle crops the middle square for thumbnails, so the words sit in the Bay of Bengal, inside it.
+     Serve the repo root, open /dataset/cover.html and capture 1120 x 560 at double scale. -->
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=block" rel="stylesheet">
+<style>
+body { margin: 0; background: #07111c; }
+#c { position: relative; width: 1120px; height: 560px; overflow: hidden; font-family: B612, "Segoe UI", sans-serif; color: #fff; }
+canvas { position: absolute; inset: 0; width: 1120px; height: 560px; }
+div p { position: absolute; margin: 0; left: 500px; top: 338px; font-weight: 700; font-size: 46px; line-height: 1.06; letter-spacing: -.025em; text-shadow: 0 0 18px #07111c, 0 0 8px #07111c; }
+div span { position: absolute; left: 502px; top: 494px; font-size: 16px; line-height: 1.35; color: #c5d6e1; text-shadow: 0 0 8px #07111c; }
+b { color: #ff5fd2; }
+</style>
+<div id="c"><canvas width="2240" height="1120"></canvas><p>Where GPS<br><b>lies</b> to<br>aircraft</p><span>3,158 false positions around India,<br>November 2023 to December 2026</span></div>
+<script>
+const load = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+Promise.all([fetch("/site/data.json").then((r) => r.json()), fetch("/data/kaggle/sites.csv").then((r) => r.text()), load("/site/traffic.webp"), document.fonts.load("700 49px B612")]).then(([D, csv, air]) => {
+  const g = document.querySelector("canvas").getContext("2d"); g.scale(2, 2); g.lineJoin = "round";
+  const top = 35.4, k = 21.6, kx = k * Math.cos(23 * Math.PI / 180), mid = 85.9;
+  const X = (l) => 560 + (l - mid) * kx, Y = (l) => (top - l) * k;
+  const [s, n, w, e] = D.view;
+  g.globalAlpha = .95; g.drawImage(air, X(w), Y(n), X(e) - X(w), Y(s) - Y(n)); g.globalAlpha = 1;
+  // the traffic data stops at the edge of the study area, so fade it out instead of ending in a line
+  const fade = g.createLinearGradient(X(e) - 60, 0, X(e), 0); fade.addColorStop(0, "rgba(7,17,28,0)"); fade.addColorStop(1, "#07111c");
+  g.fillStyle = fade; g.fillRect(X(e) - 60, 0, 70, 560);
+  g.strokeStyle = "rgba(157,178,193,.55)"; g.lineWidth = 1;
+  for (const c of D.coast) { g.beginPath(); c.forEach(([a, b], i) => { i ? g.lineTo(X(b), Y(a)) : g.moveTo(X(b), Y(a)); }); g.stroke(); }
+  const [head, ...rows] = csv.trim().split(/\r?\n/).map((r) => r.split(",")), at = (c) => head.indexOf(c);
+  const sites = rows.map((r) => ({ lat: +r[at("lat")], lon: +r[at("lon")], d: +r[at("days_active")] })).sort((a, b) => b.d - a.d);
+  for (const p of sites) {
+    const r = 2.6 + Math.sqrt(p.d) * 1.25, x = X(p.lon), y = Y(p.lat), c = g.createRadialGradient(x, y, 0, x, y, r * 2.4);
+    c.addColorStop(0, "rgba(240,79,196,.42)"); c.addColorStop(1, "rgba(240,79,196,0)");
+    g.fillStyle = c; g.beginPath(); g.arc(x, y, r * 2.4, 0, 7); g.fill();
+  }
+  for (const p of sites) {
+    const r = 2.6 + Math.sqrt(p.d) * 1.25; g.beginPath(); g.arc(X(p.lon), Y(p.lat), r, 0, 7);
+    g.fillStyle = "rgba(240,79,196,.42)"; g.fill(); g.strokeStyle = "#ff7bdb"; g.lineWidth = 1.5; g.stroke();
+  }
+  document.title = `ready ${sites.length}`;
+});
+</script>

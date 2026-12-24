@@ -92,7 +92,11 @@ def write_docs(out: Path, owner: str) -> None:
         dic.append(f"\n## {name}\n\n{about} {len(df):,} rows.\n\n| Column | Type | Meaning |\n|---|---|---|\n"
                    + "\n".join(f"| `{c}` | {_type(df[c])} | {d} |" for c, d in cols.items()) + "\n")
         res.append({"path": name, "description": about,
+                    # Kaggle's upload tool sends these column descriptions but Kaggle did not store them (tried December 2026,
+                    # with and without types), so they have to be entered on the website.
+                    # Filling in sites.csv was enough for full marks. Check it again after publishing a new version.
                     "schema": {"fields": [{"name": c, "description": d, "type": _type(df[c])} for c, d in cols.items()]}})
+    res.append({"path": "DATA_DICTIONARY.md", "description": "What every column in every file means."})
     (out / "DATA_DICTIONARY.md").write_text("".join(dic), encoding="utf8")
     meta = {"title": TITLE, "id": f"{owner}/india-gnss-spoofing-ads-b", "subtitle": SUBTITLE, "description": body,
             "licenses": [{"name": "ODbL-1.0"}], "keywords": ["aviation", "india", "geospatial analysis", "time series analysis", "signal processing"],
