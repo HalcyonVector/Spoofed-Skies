@@ -1,9 +1,13 @@
+import datetime as dt
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from atlas.build import drop_events
-from dataset.build import label, pseudonyms
+from dataset.build import keep_order, label, pseudonyms
 from dataset.docs import FILES
+from dataset.monthly import changed, last_month_end, missing_days
 
 
 def test_pseudonyms_are_consistent_within_a_day_and_unrelated_across_days():
@@ -31,3 +35,35 @@ def test_excluded_positions_take_their_events_with_them():
     bad = pd.DataFrame({"day": ["d"], "lat": [17.1], "lon": [78.1]})
     assert len(drop_events(ev, bad)) == 2
     assert not any({"hex", "reg", "actype"} & set(cols) for _, cols in FILES.values())
+
+
+def _found(rows):
+    d = pd.DataFrame(rows, columns=["day", "lat"])
+    return d.assign(lon=75.0, start=pd.to_datetime(d["day"] + " 10:00:00.4", utc=True))
+
+
+OLD = pd.DataFrame({"false_position_id": [1, 2, 3], "date": ["2026-12-01", "2026-12-01", "2026-12-02"], "lat": [31.0, 30.0, 32.0], "lon": 75.0,
+                    "start_utc": ["2026-12-01 10:00:00+00:00"] * 2 + ["2026-12-02 10:00:00+00:00"]})
+
+
+def test_published_positions_keep_their_order_when_days_are_added():
+    new = _found([("2026-12-03", 29.0), ("2026-12-01", 30.0), ("2026-12-02", 32.0), ("2026-12-01", 31.0)])
+    assert keep_order(new, OLD)["lat"].tolist() == [31.0, 30.0, 32.0, 29.0]
+
+
+def test_an_update_stops_if_a_published_day_has_changed():
+    with pytest.raises(SystemExit):
+        keep_order(_found([("2026-12-01", 30.0), ("2026-12-02", 32.0)]), OLD)
+    with pytest.raises(SystemExit):
+        keep_order(_found([("2026-12-01", 30.0), ("2026-12-01", 31.0), ("2026-12-02", 32.0), ("2026-12-02", 28.0)]), OLD)
+
+
+def test_monthly_update_covers_whole_months_without_gaps():
+    assert last_month_end(dt.date(2027, 1, 3)) == "2026-12-31"
+    assert missing_days({"2026-12-11", "2026-12-13"}, "2026-12-10", "2026-12-13") == ["2026-12-12"]
+
+
+def test_a_changed_published_row_is_noticed():
+    more = pd.concat([OLD, OLD.tail(1).assign(false_position_id=4, date="2026-12-03")], ignore_index=True)
+    assert not changed(OLD, more, "2026-12-02")
+    assert changed(OLD, more.assign(lat=30.0), "2026-12-02")

@@ -8,7 +8,7 @@ import pandas as pd
 
 HERE = Path(__file__).parent
 TITLE = "India GNSS Spoofing and Jamming from ADS-B"
-SUBTITLE = "False GPS positions around India, 2023 to 2026, with labelled tracks"   # Kaggle allows 20 to 80 characters
+SUBTITLE = "False GPS positions around India, 2023 to {year}, with labelled tracks"   # Kaggle allows 20 to 80 characters
 FIR = "Airspace region (FIR) code, from community-maintained boundaries"
 SIDE = "india, border (within 10 km of India's airspace boundary) or outside"
 CELL = "{} edge of the 0.5 degree grid cell"
@@ -46,7 +46,7 @@ FILES = {
         **{f"{r}_status": f"{n}: false_position, covered_none_found, unknown (too little coverage) or no_data" for r, n in
            (("west", "Western border"), ("delhi", "Delhi and Meerut"), ("hyderabad", "Hyderabad"), ("myanmar", "Myanmar"))}}),
     "border_trend_test.csv": ("The equal-traffic test: each well-covered western border day, cut down to a real early day's traffic and searched again.", {
-        "date": "UTC date", "period": "early (12 Dec 2023 to 19 Feb 2024) or later (12 Mar 2025 on)",
+        "date": "UTC date", "period": "early (12 Dec 2023 to 19 Feb 2024) or later (12 Mar 2025 to 10 Dec 2026). Not extended by the monthly updates",
         "variant": "as_recorded, uniform (same amount of traffic) or footprint (same traffic by area, height and hour)", "repeat": "Random repeat, 0 to 2",
         "matched_to_date": "Early day it was cut down to", "aircraft": "Aircraft left", "aircraft_hours": "Aircraft-hours left", "position_reports": "Reports left",
         "false_positions": "Border false positions found", "aircraft_moved": "Aircraft shown at them", "has_false_position": "Whether any was found"}),
@@ -82,8 +82,10 @@ def _type(s: pd.Series) -> str:
     return "datetime" if s.name in ("date", "first_date", "last_date", "matched_to_date") or str(s.name).endswith("_utc") else "string"
 
 
-def write_docs(out: Path, owner: str) -> None:
-    body = (HERE / "DESCRIPTION.md").read_text(encoding="utf8")
+def write_docs(out: Path, owner: str, end: str, points: int) -> None:
+    last = pd.Timestamp(end)
+    subtitle = SUBTITLE.format(year=last.year)
+    body = (HERE / "DESCRIPTION.md").read_text(encoding="utf8").replace("{end}", f"{last.day} {last:%B %Y}").replace("{points}", f"{points / 1e9:.2f}")
     dic, res = ["# Data dictionary\n"], []
     for name, (about, cols) in FILES.items():
         df = pd.read_csv(out / name) if name.endswith(".csv") else pd.read_parquet(out / name)
@@ -98,10 +100,10 @@ def write_docs(out: Path, owner: str) -> None:
                     "schema": {"fields": [{"name": c, "description": d, "type": _type(df[c])} for c, d in cols.items()]}})
     res.append({"path": "DATA_DICTIONARY.md", "description": "What every column in every file means."})
     (out / "DATA_DICTIONARY.md").write_text("".join(dic), encoding="utf8")
-    meta = {"title": TITLE, "id": f"{owner}/india-gnss-spoofing-ads-b", "subtitle": SUBTITLE, "description": body,
+    meta = {"title": TITLE, "id": f"{owner}/india-gnss-spoofing-ads-b", "subtitle": subtitle, "description": body,
             "licenses": [{"name": "ODbL-1.0"}], "keywords": ["aviation", "india", "geospatial analysis", "time series analysis", "signal processing"],
-            "expectedUpdateFrequency": "never",
+            "expectedUpdateFrequency": "monthly",
             "userSpecifiedSources": "adsb.lol globe history (https://github.com/adsblol/globe_history_2026), ODbL 1.0. Airspace codes: VATSpy Data Project, CC BY-SA 4.0.",
             "resources": res}
-    assert 6 <= len(TITLE) <= 50 and 20 <= len(SUBTITLE) <= 80
+    assert 6 <= len(TITLE) <= 50 and 20 <= len(subtitle) <= 80
     (out / "dataset-metadata.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf8")

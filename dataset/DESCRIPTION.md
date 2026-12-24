@@ -1,4 +1,4 @@
-Aircraft broadcast the position their GPS gives them. When that signal is faked, several unrelated aircraft suddenly report the same wrong place. This dataset records where that happened in and around Indian airspace from 1 November 2023 to 10 December 2026, worked out from 1.16 billion open ADS-B position reports.
+Aircraft broadcast the position their GPS gives them. When that signal is faked, several unrelated aircraft suddenly report the same wrong place. This dataset records where that happened in and around Indian airspace from 1 November 2023 to {end}, worked out from {points} billion open ADS-B position reports.
 
 See it on a map: [Spoofed Skies](https://halcyonvector.github.io/Spoofed-Skies/). Method and code: [GitHub](https://github.com/HalcyonVector/Spoofed-Skies).
 
@@ -26,6 +26,10 @@ Every column is explained in `DATA_DICTIONARY.md`.
 - **Some false positions are unlabelled.** Cases with fewer than three aircraft, and slow gradual drifts, are mostly missed.
 - **Split by scene or date, never by row.** Neighbouring reports are nearly identical.
 - **A false position is where aircraft appeared to be, not where a transmitter is.** The data does not show who is responsible.
+
+## Updates
+
+A new version comes out each month with the days up to the end of the month before. Rows and ids that are already published stay the same. The 60 labelled days, and the equal-traffic test in `border_trend_test.csv`, are fixed so that results can be compared between versions.
 
 ## Ideas
 

@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>Kaggle cover</title>
 <!-- Kaggle cover: every place in sites.csv, sized by the days it was active, over the air traffic received.
      Kaggle crops the middle square for thumbnails, so the words sit in the Bay of Bengal, inside it.
-     Serve the repo root, open /dataset/cover.html and capture 1120 x 560 at double scale. -->
+     Serve the repo root, open /dataset/cover.html?dir=/data/kaggle_next and capture 1120 x 560 at double scale. -->
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=block" rel="stylesheet">
 <style>
 body { margin: 0; background: #07111c; }
@@ -11,10 +11,13 @@ div p { position: absolute; margin: 0; left: 500px; top: 338px; font-weight: 700
 div span { position: absolute; left: 502px; top: 494px; font-size: 16px; line-height: 1.35; color: #c5d6e1; text-shadow: 0 0 8px #07111c; }
 b { color: #ff5fd2; }
 </style>
-<div id="c"><canvas width="2240" height="1120"></canvas><p>Where GPS<br><b>lies</b> to<br>aircraft</p><span>3,158 false positions around India,<br>November 2023 to December 2026</span></div>
+<div id="c"><canvas width="2240" height="1120"></canvas><p>Where GPS<br><b>lies</b> to<br>aircraft</p><span></span></div>
 <script>
+const dir = new URLSearchParams(location.search).get("dir") || "/data/kaggle", text = (f) => fetch(`${dir}/${f}`).then((r) => r.text());
 const load = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src; });
-Promise.all([fetch("/site/data.json").then((r) => r.json()), fetch("/data/kaggle/sites.csv").then((r) => r.text()), load("/site/traffic.webp"), document.fonts.load("700 49px B612")]).then(([D, csv, air]) => {
+Promise.all([fetch("/site/data.json").then((r) => r.json()), text("sites.csv"), load("/site/traffic.webp"), document.fonts.load("700 49px B612"), text("false_positions.csv"), text("daily_summary.csv")]).then(([D, csv, air, , found, daily]) => {
+  const total = found.trim().split("\n").length - 1, last = new Date(daily.trim().split("\n").pop().split(",")[0]);
+  document.querySelector("span").innerHTML = `${total.toLocaleString("en")} false positions around India,<br>November 2023 to ${last.toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" })}`;
   const g = document.querySelector("canvas").getContext("2d"); g.scale(2, 2); g.lineJoin = "round";
   const top = 35.4, k = 21.6, kx = k * Math.cos(23 * Math.PI / 180), mid = 85.9;
   const X = (l) => 560 + (l - mid) * kx, Y = (l) => (top - l) * k;

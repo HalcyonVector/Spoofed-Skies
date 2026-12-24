@@ -8,7 +8,7 @@ Built with Python, DuckDB, pandas and scikit-learn on open ADS-B data from adsb.
 
 **Live atlas:** [halcyonvector.github.io/Spoofed-Skies](https://halcyonvector.github.io/Spoofed-Skies/)
 
-**Dataset:** [India GNSS Spoofing and Jamming from ADS-B on Kaggle](https://www.kaggle.com/datasets/halcyonvector/india-gnss-spoofing-ads-b), with a [starter notebook](https://www.kaggle.com/code/halcyonvector/getting-started-false-gps-positions-around-india)
+**Dataset:** [India GNSS Spoofing and Jamming from ADS-B on Kaggle](https://www.kaggle.com/datasets/halcyonvector/india-gnss-spoofing-ads-b), with a [starter notebook](https://www.kaggle.com/code/halcyonvector/getting-started-false-gps-positions-around-india). It is extended monthly, so it runs past the study period described here.
 
 ![The opening replay of 12 December 2026: real tracks over Punjab in blue, pink lines joining aircraft to one false point west of Ludhiana, and the small ring they all appeared to fly enlarged on the right](docs/screenshots/replay.png)
 
@@ -173,6 +173,14 @@ python -m atlas.replay                     # site/replay.json (Delhi) and site/t
 python -m atlas.replay latest 2026-12-12   # the largest case of one day
 ```
 
+### Extend the Dataset
+
+The Kaggle dataset gets a new version each month, with the days up to the end of the month before. This builds it from the tables the nightly run keeps, checks that no published row or id has changed, and stops before publishing:
+
+```bash
+python -m dataset.monthly
+```
+
 ---
 
 ## Project Structure
@@ -223,7 +231,9 @@ Spoofed-Skies/
 │   └── replay.py               # Writes the replay and the traffic backdrop
 ├── dataset/
 │   ├── build.py                # Writes the public dataset
+│   ├── monthly.py              # Extends the published dataset by a month
 │   ├── docs.py                 # Column descriptions and metadata
+│   ├── cover.html              # Draws the cover image
 │   ├── DESCRIPTION.md
 │   └── starter.ipynb           # Four worked examples
 ├── reference/                  # Airspace boundaries and their licence notice
@@ -274,7 +284,7 @@ The nightly workflow looks for days the atlas does not have yet, ingests and sea
 ## Validation
 
 ```bash
-python -m pytest -q tests     # 36 tests
+python -m pytest -q tests     # 40 tests
 python -m eval.drift_benchmark  # rules and models on injected spoofing
 python -m studies.outside_checks  # figures compared with outside reports
 ```

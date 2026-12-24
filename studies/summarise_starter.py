@@ -22,7 +22,7 @@ SITE_KM = 5.0
 
 
 def _assign(ph: pd.DataFrame) -> pd.DataFrame:
-    ph = ph.sort_values("day").reset_index(drop=True)
+    ph = ph.sort_values("day", kind="stable").reset_index(drop=True)      # stable: places keep their numbers as days are added
     centres, site = [], []
     for r in ph.itertuples():
         for k, (la, lo) in enumerate(centres):
