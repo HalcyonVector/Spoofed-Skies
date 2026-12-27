@@ -5,6 +5,9 @@ on:
     paths: ["**.py", "requirements.txt", ".github/workflows/tests.yml"]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   pytest:
     runs-on: ubuntu-latest
