@@ -5,6 +5,7 @@
 
 Only the days asked for are downloaded, so the laptop holds a small slice.
 """
+
 from __future__ import annotations
 
 import argparse

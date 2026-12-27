@@ -17,7 +17,22 @@ def _trace(icao, rows, reg="VT-TST", actype="A20N"):
 
 
 def _row(dt_s, lat, lon, alt=30000, ac=None, src="adsb_icao", gs=420.0, flags=0):
-    return [dt_s, lat, lon, alt, gs, 90.0, flags, 0, ac, src, (alt + 150) if isinstance(alt, int) else None, None, None, None]
+    return [
+        dt_s,
+        lat,
+        lon,
+        alt,
+        gs,
+        90.0,
+        flags,
+        0,
+        ac,
+        src,
+        (alt + 150) if isinstance(alt, int) else None,
+        None,
+        None,
+        None,
+    ]
 
 
 def _tar(traces: dict[str, dict], gz=True) -> bytes:
@@ -25,8 +40,12 @@ def _tar(traces: dict[str, dict], gz=True) -> bytes:
     with tarfile.open(fileobj=buf, mode="w") as t:
         for name in ["./README.txt", "./heatmap/1.bin.ttf"]:
             data = b"x" * 10
-            ti = tarfile.TarInfo(name); ti.size = len(data); t.addfile(ti, io.BytesIO(data))
-        d = tarfile.TarInfo("./traces/"); d.type = tarfile.DIRTYPE; t.addfile(d)
+            ti = tarfile.TarInfo(name)
+            ti.size = len(data)
+            t.addfile(ti, io.BytesIO(data))
+        d = tarfile.TarInfo("./traces/")
+        d.type = tarfile.DIRTYPE
+        t.addfile(d)
         for icao, tr in traces.items():
             data = orjson.dumps(tr)
             if gz:
@@ -41,12 +60,15 @@ def test_carry_forward_filter_and_ground(tmp_path):
     ac = {"type": "adsb_icao", "nic": 8, "nac_p": 9, "sil": 3, "category": "A3"}
     traces = {
         # integrity dict appears while still outside the box and must carry into it
-        "800abc": _trace("800abc", [
-            _row(0, 45.0, 60.0, ac=ac),            # outside box + margin: dropped
-            _row(10, 28.5, 77.1),                  # Delhi: kept, nic 8
-            _row(20, 28.6, 77.2, ac={"nic": 0}),   # nic drops
-            _row(30, 28.56, 77.10, alt="ground"),  # ground
-        ]),
+        "800abc": _trace(
+            "800abc",
+            [
+                _row(0, 45.0, 60.0, ac=ac),  # outside box + margin: dropped
+                _row(10, 28.5, 77.1),  # Delhi: kept, nic 8
+                _row(20, 28.6, 77.2, ac={"nic": 0}),  # nic drops
+                _row(30, 28.56, 77.10, alt="ground"),  # ground
+            ],
+        ),
         "a0c9c7": _trace("a0c9c7", [_row(5, 32.9, -97.0, ac=ac)]),  # Texas: dropped
         "~286ec7": _trace("~286ec7", []),
     }
@@ -68,7 +90,9 @@ def test_carry_forward_filter_and_ground(tmp_path):
 
 
 def test_margin_keeps_jump_just_outside_box():
-    rows = pdy.parse_trace(orjson.dumps(_trace("800abd", [_row(0, 28.5, 77.1), _row(5, 38.5, 77.1), _row(9, 41.0, 77.1)])))
+    rows = pdy.parse_trace(
+        orjson.dumps(_trace("800abd", [_row(0, 28.5, 77.1), _row(5, 38.5, 77.1), _row(9, 41.0, 77.1)]))
+    )
     lats = [r[4] for r in rows]
     assert lats == [28.5, 38.5]  # 38.5 is inside the 3 degree margin, 41.0 is not
 
@@ -76,7 +100,8 @@ def test_margin_keeps_jump_just_outside_box():
 def test_plain_json_and_corrupt_trace(tmp_path):
     traces = {"800abe": _trace("800abe", [_row(1, 20.0, 80.0, ac={"nic": 7})])}
     raw = _tar(traces, gz=False)
-    p = tmp_path / "d.tar"; p.write_bytes(raw)
+    p = tmp_path / "d.tar"
+    p.write_bytes(raw)
     with open(p, "rb") as f:
         assert pdy.process(f, DAY, tmp_path / "o", workers=1)["points"] == 1
     rows, bad = pdy.parse_batch([b"\x1f\x8bnot-gzip", orjson.dumps(traces["800abe"])])

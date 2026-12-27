@@ -1,224 +1,484 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spoofed Skies: GPS spoofing over Indian airspace</title>
-<meta name="description" content="Three years of open flight-tracking data, searched for places where several aircraft were shown at the same false GPS position.">
-<meta name="theme-color" content="#07111c">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%23f04fc4' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f04fc4'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono&display=swap">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<header class="hero" id="hero">
-  <canvas id="sky" role="img" aria-label="Replay of aircraft tracks around a false GPS position"></canvas>
-  <div class="bar">
-    <strong>Spoofed Skies</strong>
-    <nav aria-label="Sections"><a href="#border">Border</a><a href="#atlas">Map</a><a href="story.html">Story</a><a href="#places">All places</a><a href="#method">Method</a></nav>
-  </div>
-  <div class="say">
-    <h1>Where GPS lies to aircraft around India</h1>
-    <p id="case"></p>
-    <div class="seg" id="cases" role="group" aria-label="Replay shown"></div>
-    <p class="fresh">Open tracking data up to <span data-f="end"></span>, checked for new days every day.</p>
-  </div>
-  <div class="deck">
-    <button class="round" id="play" type="button" aria-label="Pause the replay"></button>
-    <output id="clock"></output>
-    <div class="track"><canvas id="spark" aria-hidden="true"></canvas><input id="seek" type="range" min="0" step="10" aria-label="Time of the replay"></div>
-    <div class="got"><span id="got">0</span> of <span id="total"></span> moved</div>
-  </div>
-</header>
-
-<main>
-  <div class="wrap"><dl class="figures" id="figures"></dl></div>
-
-  <section class="wrap" id="border">
-    <div class="intro">
-      <h2>On the western border, false positions went from some days to nearly every day we could see</h2>
-      <p>Each block is one day between Jammu and Sri Ganganagar. Dark days had too little receiver coverage to say anything,
-        so a gap here is missing evidence and not a quiet spell.</p>
-    </div>
-    <ul class="legend" id="laneLegend"></ul>
-    <div id="calendar"></div>
-
-    <div class="test">
-      <div>
-        <h3>Better receivers do not explain the rise</h3>
-        <p>More aircraft are visible now than in early 2024, which alone could turn up more false positions. So every day
-          was cut down to the traffic of a real early day and searched again with the same detectors. Between the two periods, receivers
-          saw too little of the border to compare.</p>
-        <p id="lull"></p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spoofed Skies: GPS spoofing over Indian airspace</title>
+    <meta
+      name="description"
+      content="Three years of open flight-tracking data, searched for places where several aircraft were shown at the same false GPS position."
+    />
+    <meta name="theme-color" content="#07111c" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%23f04fc4' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f04fc4'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="hero" id="hero">
+      <canvas
+        id="sky"
+        role="img"
+        aria-label="Replay of aircraft tracks around a false GPS position"
+      ></canvas>
+      <div class="bar">
+        <strong>Spoofed Skies</strong>
+        <nav aria-label="Sections">
+          <a href="#border">Border</a><a href="#atlas">Map</a><a href="story.html">Story</a
+          ><a href="#places">All places</a><a href="#method">Method</a>
+        </nav>
       </div>
-      <div>
-        <div id="trend"></div>
-        <details><summary>Show as a table</summary><div class="scroll" id="trendTable"></div></details>
+      <div class="say">
+        <h1>Where GPS lies to aircraft around India</h1>
+        <p id="case"></p>
+        <div class="seg" id="cases" role="group" aria-label="Replay shown"></div>
+        <p class="fresh">
+          Open tracking data up to <span data-f="end"></span>, checked for new days every day.
+        </p>
       </div>
-    </div>
-  </section>
-
-  <section id="atlas">
-    <div class="wrap intro" style="margin-bottom:0">
-      <h2>The places aircraft were sent to</h2>
-      <p>Each circle is a false position seen on two or more days. It marks where aircraft appeared to be, <strong>not where any
-        transmitter is</strong>. The blue threads are real flights the receivers picked up. Where it is dark, few or no receivers were listening.</p>
-    </div>
-    <div class="atlas"><div class="stage">
-      <svg id="map" role="group" aria-label="Map of false positions"></svg>
-      <div class="tools">
-        <div class="seg" id="views" role="group" aria-label="Map area"></div>
-        <div class="seg zoom" role="group" aria-label="Zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">&minus;</button></div>
+      <div class="deck">
+        <button class="round" id="play" type="button" aria-label="Pause the replay"></button>
+        <output id="clock"></output>
+        <div class="track">
+          <canvas id="spark" aria-hidden="true"></canvas
+          ><input id="seek" type="range" min="0" step="10" aria-label="Time of the replay" />
+        </div>
+        <div class="got"><span id="got">0</span> of <span id="total"></span> moved</div>
       </div>
-      <ul class="legend key" id="mapLegend"></ul>
-      <div class="time">
-        <button class="round" id="mplay" type="button" aria-label="Play month by month"></button>
-        <output id="mlabel"></output>
-        <input id="month" type="range" min="0" step="1" aria-label="Month shown on the map">
-      </div>
-      <div id="detail" aria-live="polite"></div>
-    </div></div>
-  </section>
+    </header>
 
-  <section class="wrap" id="trust">
-    <div class="test" style="margin-top:0">
-      <div>
-        <h2>Most of these aircraft said their GPS was fine</h2>
-        <p style="margin-top:22px">Aircraft broadcast a score for how far their own position can be trusted. Interference maps usually count the
-          aircraft whose score is poor. At the false positions, 56% sent a good score with at least half of the
-          reports they made from there.</p>
-        <p>So a good score does not show that a position is true, and a map built only on it can miss spoofing. Drawn from the same data,
-          such a map would have shown nothing near 15% of the false positions that had enough traffic around them to judge.</p>
-      </div>
-      <div>
-        <div id="trustChart"></div>
-        <details><summary>Show as a table</summary><div class="scroll" id="trustTable"></div></details>
-      </div>
-    </div>
-  </section>
+    <main>
+      <div class="wrap"><dl class="figures" id="figures"></dl></div>
 
-  <section class="wrap">
-    <div class="intro">
-      <h2>Elsewhere: a burst at Delhi, repeats at Hyderabad, near-daily in Myanmar</h2>
-      <p id="elseText"></p>
-    </div>
-    <ul class="legend" id="regLegend"></ul>
-    <div id="lanes"></div>
-  </section>
+      <section class="wrap" id="border">
+        <div class="intro">
+          <h2>
+            On the western border, false positions went from some days to nearly every day we could
+            see
+          </h2>
+          <p>
+            Each block is one day between Jammu and Sri Ganganagar. Dark days had too little
+            receiver coverage to say anything, so a gap here is missing evidence and not a quiet
+            spell.
+          </p>
+        </div>
+        <ul class="legend" id="laneLegend"></ul>
+        <div id="calendar"></div>
 
-  <section class="wrap">
-    <div class="intro">
-      <h2>All detected events, by month</h2>
-      <p>Raw counts for the whole study area, not corrected for coverage. Read them as what was caught, not how much
-        happened. Each panel has its own scale.</p>
-    </div>
-    <div id="events" class="events"></div>
-    <details><summary>Show as a table</summary><div class="scroll" id="eventTable"></div></details>
-  </section>
+        <div class="test">
+          <div>
+            <h3>Better receivers do not explain the rise</h3>
+            <p>
+              More aircraft are visible now than in early 2024, which alone could turn up more false
+              positions. So every day was cut down to the traffic of a real early day and searched
+              again with the same detectors. Between the two periods, receivers saw too little of
+              the border to compare.
+            </p>
+            <p id="lull"></p>
+          </div>
+          <div>
+            <div id="trend"></div>
+            <details>
+              <summary>Show as a table</summary>
+              <div class="scroll" id="trendTable"></div>
+            </details>
+          </div>
+        </div>
+      </section>
 
-  <section class="wrap" id="checks">
-    <div class="test" style="margin-top:0">
-      <div>
-        <h2>Do outside reports agree?</h2>
-        <p style="margin-top:22px">In early November 2025, airlines reported <a href="https://visionias.in/current-affairs/upsc-daily-news-summary/article/2025-11-07/the-hindu/security/airlines-report-severe-gps-spoofing-over-delhi-for-7-days">seven days</a> of severe spoofing within
-          <a href="https://www.businesstoday.in/latest/economy/story/dgca-looking-into-gps-spoofing-over-delhi-amid-aviation-safety-concerns-500993-2025-11-06">60 nautical miles</a> of Delhi. In this data, the share of aircraft there with a poor GPS score rose from
-          about 4% to as much as 35%, for seven days: 30 October to 5 November.</p>
-        <p>Other cases were compared with published reports too. Several agree, one has no outside report yet, and some show what this data missed.</p>
-      </div>
-      <div>
-        <div id="checkChart"></div>
-        <details><summary>Show as a table</summary><div class="scroll" id="checkTable"></div></details>
-      </div>
-    </div>
-    <ul class="checks">
-      <li><h3>Myanmar<span>Agrees in part</span></h3>
-        <p><a href="https://web.stanford.edu/group/scpnt/gpslab/pubs/papers/Lo_ION_ITM_2026_Observations_of_Spoofing.pdf">Stanford researchers</a> counted 37 aircraft at a spot on the southern coast on 1 March 2025. This data also has 37 there.</p>
-        <p>Missed: three spots around Naypyidaw that Stanford found the same day.</p></li>
-      <li><h3>Western border<span>Agrees in part</span></h3>
-        <p>Stanford measured false circles about 300 m wide, flown at about 110 km/h. Two spots here on 12 December 2026 were 306 m wide, at 108 and 109 km/h.
-          The government counted <a href="https://www.theweek.in/wire-updates/business/2025/03/20/del31-lsq-flights-gps-interference.html">about 465 incidents</a> in the border region up to February 2025.</p>
-        <p>Missed: three spots on 6 March 2025, and the start of daily spoofing, which <a href="https://ops.group/dashboard/wp-content/uploads/2024/09/GPS-Spoofing-Technical-Guide-WG2024-OG2.pdf">OPSGROUP</a> and Stanford place around May 2024. Receivers in this data covered almost none of the border then.</p></li>
-      <li><h3>Delhi, early 2026<span>Agrees in part</span></h3>
-        <p>Airlines reported <a href="https://indusbusinessjournal.com/2026/03/airlines-report-623-gps-spoofing-incidents-in-delhi-airspace-during-first-two-months-of-2026/">623 cases of GPS interference</a> around Delhi in January and February 2026. This data has 88 jamming events there.</p>
-        <p>It has no shared false position near Delhi in those months. The airline count covers all interference, so it does not say how many cases were spoofing.</p></li>
-      <li><h3>Hyderabad<span>General support</span></h3>
-        <p>The government <a href="https://www.dailypioneer.com/2025/india/govt-flags-nearly-2000-aircraft-gps-spoofing-incidents.html">named Hyderabad</a> among the airports with GPS interference.</p>
-        <p>It gave no dates or places, so no single case could be checked.</p></li>
-      <li><h3>Ludhiana, 12 December 2026<span>Not confirmed</span></h3>
-        <p>No outside report was found when this was checked on 13 December 2026, one day later.</p>
-        <p>The signal in the data is clear, but so far only this project has reported it.</p></li>
-    </ul>
-    <p class="cap">Stanford also worked from aircraft broadcasts. It is a separate analysis, not a separate kind of evidence.</p>
-  </section>
+      <section id="atlas">
+        <div class="wrap intro" style="margin-bottom: 0">
+          <h2>The places aircraft were sent to</h2>
+          <p>
+            Each circle is a false position seen on two or more days. It marks where aircraft
+            appeared to be, <strong>not where any transmitter is</strong>. The blue threads are real
+            flights the receivers picked up. Where it is dark, few or no receivers were listening.
+          </p>
+        </div>
+        <div class="atlas">
+          <div class="stage">
+            <svg id="map" role="group" aria-label="Map of false positions"></svg>
+            <div class="tools">
+              <div class="seg" id="views" role="group" aria-label="Map area"></div>
+              <div class="seg zoom" role="group" aria-label="Zoom">
+                <button type="button" id="zin" aria-label="Zoom in">+</button
+                ><button type="button" id="zout" aria-label="Zoom out">&minus;</button>
+              </div>
+            </div>
+            <ul class="legend key" id="mapLegend"></ul>
+            <div class="time">
+              <button
+                class="round"
+                id="mplay"
+                type="button"
+                aria-label="Play month by month"
+              ></button>
+              <output id="mlabel"></output>
+              <input id="month" type="range" min="0" step="1" aria-label="Month shown on the map" />
+            </div>
+            <div id="detail" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
 
-  <section class="wrap" id="places">
-    <div class="intro">
-      <h2>Every recurring false position</h2>
-      <p>The rate is the share of well-covered days on which the position was active. It is blank where fewer than 100 days
-        had enough coverage, which includes most of Myanmar. Select a heading to sort.</p>
-    </div>
-    <div class="tall"><table id="sites"></table></div>
-  </section>
+      <section class="wrap" id="trust">
+        <div class="test" style="margin-top: 0">
+          <div>
+            <h2>Most of these aircraft said their GPS was fine</h2>
+            <p style="margin-top: 22px">
+              Aircraft broadcast a score for how far their own position can be trusted. Interference
+              maps usually count the aircraft whose score is poor. At the false positions, 56% sent
+              a good score with at least half of the reports they made from there.
+            </p>
+            <p>
+              So a good score does not show that a position is true, and a map built only on it can
+              miss spoofing. Drawn from the same data, such a map would have shown nothing near 15%
+              of the false positions that had enough traffic around them to judge.
+            </p>
+          </div>
+          <div>
+            <div id="trustChart"></div>
+            <details>
+              <summary>Show as a table</summary>
+              <div class="scroll" id="trustTable"></div>
+            </details>
+          </div>
+        </div>
+      </section>
 
-  <section class="wrap" id="method">
-    <div class="intro">
-      <h2>How a false position gives itself away</h2>
-      <p>Each day of the adsb.lol archive was filtered to India and its surroundings, about <span data-f="flight_hours"></span>
-        flight-hours over <span data-f="days"></span> days, then searched for flying that cannot happen.</p>
-    </div>
-    <ul class="signs">
-      <li><svg viewBox="0 0 260 150" aria-hidden="true"><path d="M20 120L92 92" stroke="#7ebee2" stroke-width="2" fill="none"/><path d="M92 92L214 34" stroke="#f04fc4" stroke-width="1.5" stroke-dasharray="3 6" fill="none"/><circle cx="92" cy="92" r="4" fill="#7ebee2"/><circle cx="214" cy="34" r="6" fill="#f04fc4"/></svg>
-        <h3>It jumps</h3><p>The aircraft moves at least 5 km at a speed no airliner can reach.</p></li>
-      <li><svg viewBox="0 0 260 150" aria-hidden="true"><path d="M20 104L120 78" stroke="#7ebee2" stroke-width="2" fill="none"/><circle cx="130" cy="75" r="6" fill="#f04fc4"/><circle cx="130" cy="75" r="15" fill="none" stroke="#f04fc4" opacity=".6"/><circle cx="130" cy="75" r="27" fill="none" stroke="#f04fc4" opacity=".3"/></svg>
-        <h3>It stops or crawls</h3><p>It holds still in the air, or a jet flies too slowly for its height to stay up.</p></li>
-      <li><svg viewBox="0 0 260 150" aria-hidden="true"><g stroke="#f04fc4" stroke-width="1.2" stroke-dasharray="3 6"><path d="M28 30L136 78M230 24L136 78M48 132L136 78M236 118L136 78"/></g><g fill="#7ebee2"><circle cx="28" cy="30" r="4"/><circle cx="230" cy="24" r="4"/><circle cx="48" cy="132" r="4"/><circle cx="236" cy="118" r="4"/></g><circle cx="136" cy="78" r="7" fill="#f04fc4"/></svg>
-        <h3>It has company</h3><p>One aircraft can have a faulty receiver. At least three must be shown within about 2 km of each other.</p></li>
-      <li><svg viewBox="0 0 260 150" aria-hidden="true"><g fill="#2c5f80"><rect x="30" y="40" width="22" height="70"/><rect x="58" y="40" width="22" height="70"/><rect x="142" y="40" width="22" height="70"/><rect x="198" y="40" width="22" height="70"/></g><g fill="#f04fc4"><rect x="170" y="40" width="22" height="70"/></g><g fill="#122231" stroke="#3a5468"><rect x="86.5" y="40.5" width="21" height="69"/><rect x="114.5" y="40.5" width="21" height="69"/></g></svg>
-        <h3>Somebody was listening</h3><p>Volunteer receivers come and go. Rates use only days when that airspace was being watched normally.</p></li>
-    </ul>
+      <section class="wrap">
+        <div class="intro">
+          <h2>Elsewhere: a burst at Delhi, repeats at Hyderabad, near-daily in Myanmar</h2>
+          <p id="elseText"></p>
+        </div>
+        <ul class="legend" id="regLegend"></ul>
+        <div id="lanes"></div>
+      </section>
 
-    <div class="limits">
-      <h3>What this cannot tell you</h3>
-      <div>
-        <ul>
-          <li>Who is responsible, or where a transmitter is. The data holds neither, and this site does not guess.</li>
-          <li>What happened where no volunteer receiver was listening, which is much of 2024 on the western border.</li>
-          <li>Every slow pull. A model trained to spot positions dragged away gradually found no case here shared by several aircraft, but a careful one could still hide.</li>
-          <li>Whether any flight was in danger. The data shows positions, not what the crew saw or did.</li>
-          <li>The exact side of the border for places within 10 km of it. The airspace boundaries are only good to a few kilometres.</li>
+      <section class="wrap">
+        <div class="intro">
+          <h2>All detected events, by month</h2>
+          <p>
+            Raw counts for the whole study area, not corrected for coverage. Read them as what was
+            caught, not how much happened. Each panel has its own scale.
+          </p>
+        </div>
+        <div id="events" class="events"></div>
+        <details>
+          <summary>Show as a table</summary>
+          <div class="scroll" id="eventTable"></div>
+        </details>
+      </section>
+
+      <section class="wrap" id="checks">
+        <div class="test" style="margin-top: 0">
+          <div>
+            <h2>Do outside reports agree?</h2>
+            <p style="margin-top: 22px">
+              In early November 2025, airlines reported
+              <a
+                href="https://visionias.in/current-affairs/upsc-daily-news-summary/article/2025-11-07/the-hindu/security/airlines-report-severe-gps-spoofing-over-delhi-for-7-days"
+                >seven days</a
+              >
+              of severe spoofing within
+              <a
+                href="https://www.businesstoday.in/latest/economy/story/dgca-looking-into-gps-spoofing-over-delhi-amid-aviation-safety-concerns-500993-2025-11-06"
+                >60 nautical miles</a
+              >
+              of Delhi. In this data, the share of aircraft there with a poor GPS score rose from
+              about 4% to as much as 35%, for seven days: 30 October to 5 November.
+            </p>
+            <p>
+              Other cases were compared with published reports too. Several agree, one has no
+              outside report yet, and some show what this data missed.
+            </p>
+          </div>
+          <div>
+            <div id="checkChart"></div>
+            <details>
+              <summary>Show as a table</summary>
+              <div class="scroll" id="checkTable"></div>
+            </details>
+          </div>
+        </div>
+        <ul class="checks">
+          <li>
+            <h3>Myanmar<span>Agrees in part</span></h3>
+            <p>
+              <a
+                href="https://web.stanford.edu/group/scpnt/gpslab/pubs/papers/Lo_ION_ITM_2026_Observations_of_Spoofing.pdf"
+                >Stanford researchers</a
+              >
+              counted 37 aircraft at a spot on the southern coast on 1 March 2025. This data also
+              has 37 there.
+            </p>
+            <p>Missed: three spots around Naypyidaw that Stanford found the same day.</p>
+          </li>
+          <li>
+            <h3>Western border<span>Agrees in part</span></h3>
+            <p>
+              Stanford measured false circles about 300 m wide, flown at about 110 km/h. Two spots
+              here on 12 December 2026 were 306 m wide, at 108 and 109 km/h. The government counted
+              <a
+                href="https://www.theweek.in/wire-updates/business/2025/03/20/del31-lsq-flights-gps-interference.html"
+                >about 465 incidents</a
+              >
+              in the border region up to February 2025.
+            </p>
+            <p>
+              Missed: three spots on 6 March 2025, and the start of daily spoofing, which
+              <a
+                href="https://ops.group/dashboard/wp-content/uploads/2024/09/GPS-Spoofing-Technical-Guide-WG2024-OG2.pdf"
+                >OPSGROUP</a
+              >
+              and Stanford place around May 2024. Receivers in this data covered almost none of the
+              border then.
+            </p>
+          </li>
+          <li>
+            <h3>Delhi, early 2026<span>Agrees in part</span></h3>
+            <p>
+              Airlines reported
+              <a
+                href="https://indusbusinessjournal.com/2026/03/airlines-report-623-gps-spoofing-incidents-in-delhi-airspace-during-first-two-months-of-2026/"
+                >623 cases of GPS interference</a
+              >
+              around Delhi in January and February 2026. This data has 88 jamming events there.
+            </p>
+            <p>
+              It has no shared false position near Delhi in those months. The airline count covers
+              all interference, so it does not say how many cases were spoofing.
+            </p>
+          </li>
+          <li>
+            <h3>Hyderabad<span>General support</span></h3>
+            <p>
+              The government
+              <a
+                href="https://www.dailypioneer.com/2025/india/govt-flags-nearly-2000-aircraft-gps-spoofing-incidents.html"
+                >named Hyderabad</a
+              >
+              among the airports with GPS interference.
+            </p>
+            <p>It gave no dates or places, so no single case could be checked.</p>
+          </li>
+          <li>
+            <h3>Ludhiana, 12 December 2026<span>Not confirmed</span></h3>
+            <p>
+              No outside report was found when this was checked on 13 December 2026, one day later.
+            </p>
+            <p>The signal in the data is clear, but so far only this project has reported it.</p>
+          </li>
         </ul>
-        <p id="excluded"></p>
-        <p>The opening shows the newest day on which at least eight aircraft shared a false position in India or at its boundary. In the replays, tracks are thinned and carry no aircraft identity. A pink line joins an aircraft's last
-          ordinary position to the false one when the two are less than 45 minutes apart.</p>
-      </div>
-    </div>
-  </section>
-</main>
+        <p class="cap">
+          Stanford also worked from aircraft broadcasts. It is a separate analysis, not a separate
+          kind of evidence.
+        </p>
+      </section>
 
-<footer>
-  <div class="wrap fcols">
-    <div><h2>About</h2>
-      <p>Spoofed Skies rebuilds GPS jamming and spoofing around India from open aircraft broadcasts. It is an
-        independent study, not an official record, and must not be used for navigation or flight planning.</p>
-      <p><a href="https://github.com/HalcyonVector/Spoofed-Skies">Source code</a></p></div>
-    <div><h2>Data</h2><ul>
-      <li><a href="https://www.adsb.lol/">adsb.lol</a>: aircraft broadcasts, from its daily <a href="https://github.com/adsblol/globe_history_2026">archive</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></li>
-      <li><a href="https://github.com/vatsimnetwork/vatspy-data-project">VATSpy Data Project</a>: airspace boundaries, under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
-      <li><a href="https://github.com/nvkelso/natural-earth-vector">Natural Earth</a>: coastline, public domain</li></ul></div>
-    <div><h2>References</h2><ul>
-      <li><a href="https://web.stanford.edu/group/scpnt/gpslab/pubs/papers/Lo_ION_ITM_2026_Observations_of_Spoofing.pdf">Lo et al., ION ITM 2026</a>: aviation spoofing seen in ADS-B worldwide</li>
-      <li><a href="https://ad.easa.europa.eu/blob/EASA_SIB_2022_02_R3.pdf/SIB_2022-02R3_1">EASA SIB 2022-02R3</a>: satellite navigation outages and alterations</li>
-      <li><a href="https://mode-s.org/1090mhz/">The 1090 MHz Riddle</a>: how ADS-B messages are decoded</li>
-      <li><a href="https://www.aaai.org/Papers/KDD/1996/KDD96-037.pdf">Ester et al., 1996</a>: DBSCAN, the clustering method</li></ul></div>
-  </div>
-  <div class="wrap"><div class="fbar"><p>Built by <strong>Sagnik</strong> · GitHub <a href="https://github.com/HalcyonVector">@HalcyonVector</a> ·
-    <a href="https://github.com/HalcyonVector/Spoofed-Skies">Repository</a> ·
-    <a href="https://github.com/HalcyonVector/Spoofed-Skies/blob/main/LICENSE">MIT License</a></p></div></div>
-</footer>
-<div id="tip" role="status" hidden></div>
-<script src="replay.js"></script>
-<script src="app.js"></script>
-</body>
+      <section class="wrap" id="places">
+        <div class="intro">
+          <h2>Every recurring false position</h2>
+          <p>
+            The rate is the share of well-covered days on which the position was active. It is blank
+            where fewer than 100 days had enough coverage, which includes most of Myanmar. Select a
+            heading to sort.
+          </p>
+        </div>
+        <div class="tall"><table id="sites"></table></div>
+      </section>
+
+      <section class="wrap" id="method">
+        <div class="intro">
+          <h2>How a false position gives itself away</h2>
+          <p>
+            Each day of the adsb.lol archive was filtered to India and its surroundings, about
+            <span data-f="flight_hours"></span> flight-hours over <span data-f="days"></span> days,
+            then searched for flying that cannot happen.
+          </p>
+        </div>
+        <ul class="signs">
+          <li>
+            <svg viewBox="0 0 260 150" aria-hidden="true">
+              <path d="M20 120L92 92" stroke="#7ebee2" stroke-width="2" fill="none" />
+              <path
+                d="M92 92L214 34"
+                stroke="#f04fc4"
+                stroke-width="1.5"
+                stroke-dasharray="3 6"
+                fill="none"
+              />
+              <circle cx="92" cy="92" r="4" fill="#7ebee2" />
+              <circle cx="214" cy="34" r="6" fill="#f04fc4" />
+            </svg>
+            <h3>It jumps</h3>
+            <p>The aircraft moves at least 5 km at a speed no airliner can reach.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 260 150" aria-hidden="true">
+              <path d="M20 104L120 78" stroke="#7ebee2" stroke-width="2" fill="none" />
+              <circle cx="130" cy="75" r="6" fill="#f04fc4" />
+              <circle cx="130" cy="75" r="15" fill="none" stroke="#f04fc4" opacity=".6" />
+              <circle cx="130" cy="75" r="27" fill="none" stroke="#f04fc4" opacity=".3" />
+            </svg>
+            <h3>It stops or crawls</h3>
+            <p>It holds still in the air, or a jet flies too slowly for its height to stay up.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 260 150" aria-hidden="true">
+              <g stroke="#f04fc4" stroke-width="1.2" stroke-dasharray="3 6">
+                <path d="M28 30L136 78M230 24L136 78M48 132L136 78M236 118L136 78" />
+              </g>
+              <g fill="#7ebee2">
+                <circle cx="28" cy="30" r="4" />
+                <circle cx="230" cy="24" r="4" />
+                <circle cx="48" cy="132" r="4" />
+                <circle cx="236" cy="118" r="4" />
+              </g>
+              <circle cx="136" cy="78" r="7" fill="#f04fc4" />
+            </svg>
+            <h3>It has company</h3>
+            <p>
+              One aircraft can have a faulty receiver. At least three must be shown within about 2
+              km of each other.
+            </p>
+          </li>
+          <li>
+            <svg viewBox="0 0 260 150" aria-hidden="true">
+              <g fill="#2c5f80">
+                <rect x="30" y="40" width="22" height="70" />
+                <rect x="58" y="40" width="22" height="70" />
+                <rect x="142" y="40" width="22" height="70" />
+                <rect x="198" y="40" width="22" height="70" />
+              </g>
+              <g fill="#f04fc4"><rect x="170" y="40" width="22" height="70" /></g>
+              <g fill="#122231" stroke="#3a5468">
+                <rect x="86.5" y="40.5" width="21" height="69" />
+                <rect x="114.5" y="40.5" width="21" height="69" />
+              </g>
+            </svg>
+            <h3>Somebody was listening</h3>
+            <p>
+              Volunteer receivers come and go. Rates use only days when that airspace was being
+              watched normally.
+            </p>
+          </li>
+        </ul>
+
+        <div class="limits">
+          <h3>What this cannot tell you</h3>
+          <div>
+            <ul>
+              <li>
+                Who is responsible, or where a transmitter is. The data holds neither, and this site
+                does not guess.
+              </li>
+              <li>
+                What happened where no volunteer receiver was listening, which is much of 2024 on
+                the western border.
+              </li>
+              <li>
+                Every slow pull. A model trained to spot positions dragged away gradually found no
+                case here shared by several aircraft, but a careful one could still hide.
+              </li>
+              <li>
+                Whether any flight was in danger. The data shows positions, not what the crew saw or
+                did.
+              </li>
+              <li>
+                The exact side of the border for places within 10 km of it. The airspace boundaries
+                are only good to a few kilometres.
+              </li>
+            </ul>
+            <p id="excluded"></p>
+            <p>
+              The opening shows the newest day on which at least eight aircraft shared a false
+              position in India or at its boundary. In the replays, tracks are thinned and carry no
+              aircraft identity. A pink line joins an aircraft's last ordinary position to the false
+              one when the two are less than 45 minutes apart.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap fcols">
+        <div>
+          <h2>About</h2>
+          <p>
+            Spoofed Skies rebuilds GPS jamming and spoofing around India from open aircraft
+            broadcasts. It is an independent study, not an official record, and must not be used for
+            navigation or flight planning.
+          </p>
+          <p><a href="https://github.com/HalcyonVector/Spoofed-Skies">Source code</a></p>
+        </div>
+        <div>
+          <h2>Data</h2>
+          <ul>
+            <li>
+              <a href="https://www.adsb.lol/">adsb.lol</a>: aircraft broadcasts, from its daily
+              <a href="https://github.com/adsblol/globe_history_2026">archive</a>, under the
+              <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>
+            </li>
+            <li>
+              <a href="https://github.com/vatsimnetwork/vatspy-data-project">VATSpy Data Project</a
+              >: airspace boundaries, under
+              <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+            </li>
+            <li>
+              <a href="https://github.com/nvkelso/natural-earth-vector">Natural Earth</a>:
+              coastline, public domain
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h2>References</h2>
+          <ul>
+            <li>
+              <a
+                href="https://web.stanford.edu/group/scpnt/gpslab/pubs/papers/Lo_ION_ITM_2026_Observations_of_Spoofing.pdf"
+                >Lo et al., ION ITM 2026</a
+              >: aviation spoofing seen in ADS-B worldwide
+            </li>
+            <li>
+              <a href="https://ad.easa.europa.eu/blob/EASA_SIB_2022_02_R3.pdf/SIB_2022-02R3_1"
+                >EASA SIB 2022-02R3</a
+              >: satellite navigation outages and alterations
+            </li>
+            <li>
+              <a href="https://mode-s.org/1090mhz/">The 1090 MHz Riddle</a>: how ADS-B messages are
+              decoded
+            </li>
+            <li>
+              <a href="https://www.aaai.org/Papers/KDD/1996/KDD96-037.pdf">Ester et al., 1996</a>:
+              DBSCAN, the clustering method
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="wrap">
+        <div class="fbar">
+          <p>
+            Built by <strong>Sagnik</strong> · GitHub
+            <a href="https://github.com/HalcyonVector">@HalcyonVector</a> ·
+            <a href="https://github.com/HalcyonVector/Spoofed-Skies">Repository</a> ·
+            <a href="https://github.com/HalcyonVector/Spoofed-Skies/blob/main/LICENSE"
+              >MIT License</a
+            >
+          </p>
+        </div>
+      </div>
+    </footer>
+    <div id="tip" role="status" hidden></div>
+    <script src="replay.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

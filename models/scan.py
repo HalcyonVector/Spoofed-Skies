@@ -5,6 +5,7 @@
 
 Writes one row per alarm to data/derived/model_alarms.parquet.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -13,7 +14,6 @@ from pathlib import Path
 
 import duckdb
 import joblib
-import numpy as np
 import pandas as pd
 
 from detect import spoofing
@@ -27,6 +27,7 @@ _m = None
 
 def train() -> None:
     from studies.drift_real import fit, folds
+
     fold = folds()
     m, cols, thr = fit(fold.index[fold != 0], fold.index[fold == 0])
     joblib.dump({"model": m, "cols": cols, "thr": thr}, MODEL, compress=3)
@@ -43,8 +44,19 @@ def alarms(p: pd.DataFrame, day: str, bundle: dict) -> pd.DataFrame:
     f["score"] = bundle["model"].predict_proba(f[bundle["cols"]])[:, 1]
     h = f[drift.persistent(f, f["score"].to_numpy(), bundle["thr"])].copy()
     h["ep"] = (h["hex"].ne(h["hex"].shift()) | (h["t"].diff() > 600)).cumsum()
-    a = h.groupby("ep").agg(hex=("hex", "first"), start=("t", "min"), end=("t", "max"), lat=("lat", "median"), lon=("lon", "median"), alt=("alt", "median"),
-                            gs=("gs", "median"), res_km=("res_km_300", "max"), alt_shift=("alt_shift_300", "max"), score=("score", "max"), n=("t", "size"))
+    a = h.groupby("ep").agg(
+        hex=("hex", "first"),
+        start=("t", "min"),
+        end=("t", "max"),
+        lat=("lat", "median"),
+        lon=("lon", "median"),
+        alt=("alt", "median"),
+        gs=("gs", "median"),
+        res_km=("res_km_300", "max"),
+        alt_shift=("alt_shift_300", "max"),
+        score=("score", "max"),
+        n=("t", "size"),
+    )
     return a.reset_index(drop=True).assign(day=day)[COLS]
 
 

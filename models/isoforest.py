@@ -1,4 +1,5 @@
 """Isolation Forest over rolling 2-minute windows of fix features."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -9,13 +10,16 @@ FEATURES = ["log_speed_ratio", "heading_err", "baro_geom_dev", "log_dist"]
 
 
 def window_features(f: pd.DataFrame, window: str = "120s") -> pd.DataFrame:
-    x = pd.DataFrame({
-        "ts": f["ts"], "hex": f["hex"],
-        "log_speed_ratio": np.log1p(f["speed_ratio"].clip(lower=0)),
-        "heading_err": f["heading_err"],
-        "baro_geom_dev": f["baro_geom_dev"],
-        "log_dist": np.log1p(f["dist_km"]),
-    })
+    x = pd.DataFrame(
+        {
+            "ts": f["ts"],
+            "hex": f["hex"],
+            "log_speed_ratio": np.log1p(f["speed_ratio"].clip(lower=0)),
+            "heading_err": f["heading_err"],
+            "baro_geom_dev": f["baro_geom_dev"],
+            "log_dist": np.log1p(f["dist_km"]),
+        }
+    )
     out = []
     for _, g in x.groupby("hex", sort=False):
         r = g.set_index("ts")[FEATURES].rolling(window).max()

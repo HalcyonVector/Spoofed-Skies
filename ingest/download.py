@@ -6,6 +6,7 @@ tar can be read in `r|` mode without writing anything to disk. If a connection
 drops mid-part it reopens the part with an HTTP Range header and carries on from
 the same byte.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -60,7 +61,7 @@ def candidate_layouts(day: dt.date) -> list[list[str]]:
 
 
 def _backoff(attempt: int) -> None:
-    time.sleep(min(60, 2 ** attempt))
+    time.sleep(min(60, 2**attempt))
 
 
 class _Part:
@@ -81,14 +82,14 @@ class _Part:
                 if r.status_code == 404:
                     return False
                 if self.pos and r.status_code != 206:
-                    raise IOError(f"server ignored Range for {self.url}")
+                    raise OSError(f"server ignored Range for {self.url}")
                 r.raise_for_status()
                 self.resp, self.iter = r, r.iter_content(CHUNK)
                 return True
-            except (requests.RequestException, IOError) as e:
+            except (OSError, requests.RequestException) as e:
                 log.warning("open %s failed (%s), retry %d", self.url, e, attempt + 1)
                 _backoff(attempt)
-        raise IOError(f"could not open {self.url}")
+        raise OSError(f"could not open {self.url}")
 
     def next_chunk(self) -> bytes:
         for attempt in range(MAX_RETRIES):
@@ -96,13 +97,13 @@ class _Part:
                 chunk = next(self.iter, b"")
                 self.pos += len(chunk)
                 return chunk
-            except (requests.RequestException, IOError) as e:
+            except (OSError, requests.RequestException) as e:
                 log.warning("read %s failed at %d (%s), resuming", self.url, self.pos, e)
                 _backoff(attempt)
                 self.resp.close()
                 if not self._open():
-                    raise IOError(f"{self.url} vanished mid-download")
-        raise IOError(f"too many failures reading {self.url}")
+                    raise OSError(f"{self.url} vanished mid-download") from e
+        raise OSError(f"too many failures reading {self.url}")
 
 
 class DayStream(io.RawIOBase):

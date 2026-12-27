@@ -1,0 +1,10 @@
+# Data, prose, and pages that Python scripts write into are left exactly as written.
+*.json
+*.md
+*.ipynb
+data/
+site/story.html
+dataset/cover.html
+!package.json
+!.prettierrc.json
+reference/

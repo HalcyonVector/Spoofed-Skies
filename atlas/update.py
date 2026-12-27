@@ -8,6 +8,7 @@ The combined tables live in data/derived. On GitHub they are kept in the `atlas-
 between runs, so the nightly job only ever needs the new day's positions.
 Coverage is judged against the reference built over the whole archive, which is not refitted here.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,12 +21,20 @@ from detect import batch, coverage
 from studies import border_trend
 
 D, DATA = Path("data/derived"), Path("data")
-STATE = ["all_events", "all_phantoms", "all_jumps", "coverage_cell_days", "coverage_reference", "border_density", "border_trend"]
+STATE = [
+    "all_events",
+    "all_phantoms",
+    "all_jumps",
+    "coverage_cell_days",
+    "coverage_reference",
+    "border_density",
+    "border_trend",
+]
 
 
 def plan(back: int, today: dt.date | None = None) -> list[str]:
     """Days up to yesterday that the atlas does not have. Looks back, so a missed run is caught up."""
-    today = today or dt.datetime.now(dt.timezone.utc).date()
+    today = today or dt.datetime.now(dt.UTC).date()
     have = set(pd.read_csv(D / "summary.csv")["day"].astype(str))
     days = [(today - dt.timedelta(days=i)).isoformat() for i in range(back, 0, -1)]
     return [d for d in days if d not in have]
@@ -49,9 +58,12 @@ def add(day: str) -> None:
         append(f"all_{name}", pd.read_parquet(D / f"{name}_{day}.parquet"), day)
 
     import duckdb
+
     con = duckdb.connect()
     con.execute("SET TimeZone='UTC'")
-    cov = con.execute(f"select * from read_parquet('data/coverage/date={day}/coverage.parquet', hive_partitioning=0)").df()
+    cov = con.execute(
+        f"select * from read_parquet('data/coverage/date={day}/coverage.parquet', hive_partitioning=0)"
+    ).df()
     cov["hour"] = pd.to_datetime(cov["hour"], utc=True)
     cov = cov[cov["hour"].dt.strftime("%Y-%m-%d") == day]
     append("coverage_cell_days", coverage.cell_days(cov, pd.read_parquet(D / "coverage_reference.parquet")), day)
@@ -59,7 +71,7 @@ def add(day: str) -> None:
                            from 'data/points/date={day}/points.parquet' where {border_trend.WHERE}""").df()
     append("border_density", dens[dens["pts"] > 0], day)
 
-    s = pd.read_csv(D / "summary.csv")          # last, so a day that failed half way is tried again
+    s = pd.read_csv(D / "summary.csv")  # last, so a day that failed half way is tried again
     s = pd.concat([s[s["day"].astype(str) != day], pd.DataFrame([row])], ignore_index=True).sort_values("day")
     s.to_csv(D / "summary.csv", index=False)
     print(day, row)
@@ -76,9 +88,21 @@ def main(argv=None) -> None:
     elif a.what == "add":
         add(a.day)
     elif a.what == "state":
-        print("\n".join([f"{D.as_posix()}/{n}.parquet" for n in STATE] + [f"{D.as_posix()}/summary.csv", f"{D.as_posix()}/border_trend_summary.json", f"{D.as_posix()}/false_confidence.json", f"{D.as_posix()}/replay-latest.json", "site/data.json"]))
+        print(
+            "\n".join(
+                [f"{D.as_posix()}/{n}.parquet" for n in STATE]
+                + [
+                    f"{D.as_posix()}/summary.csv",
+                    f"{D.as_posix()}/border_trend_summary.json",
+                    f"{D.as_posix()}/false_confidence.json",
+                    f"{D.as_posix()}/replay-latest.json",
+                    "site/data.json",
+                ]
+            )
+        )
     else:
         from atlas import build
+
         build.main()
 
 

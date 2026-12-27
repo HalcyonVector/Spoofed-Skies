@@ -29,14 +29,21 @@ def test_published_replay_carries_no_identity(name):
 
 
 def cases():
-    return pd.DataFrame([
-        ["2026-12-11", 30.84, 75.63, "india", 9], ["2026-12-12", 30.84, 75.63, "india", 42], ["2026-12-12", 32.2, 75.3, "border", 18],
-        ["2026-12-12", 14.63, 97.9, "outside", 75], ["2026-12-13", 32.2, 75.3, "border", 5]], columns=["day", "lat", "lon", "side", "aircraft"])
+    return pd.DataFrame(
+        [
+            ["2026-12-11", 30.84, 75.63, "india", 9],
+            ["2026-12-12", 30.84, 75.63, "india", 42],
+            ["2026-12-12", 32.2, 75.3, "border", 18],
+            ["2026-12-12", 14.63, 97.9, "outside", 75],
+            ["2026-12-13", 32.2, 75.3, "border", 5],
+        ],
+        columns=["day", "lat", "lon", "side", "aircraft"],
+    )
 
 
 def test_latest_case_is_the_largest_in_or_beside_india():
     assert replay.largest(cases(), "2026-12-12")["aircraft"] == 42
-    assert replay.largest(cases(), "2026-12-13") is None      # too small, so the earlier replay stays
+    assert replay.largest(cases(), "2026-12-13") is None  # too small, so the earlier replay stays
     assert replay.largest(cases(), "2026-12-14") is None
 
 

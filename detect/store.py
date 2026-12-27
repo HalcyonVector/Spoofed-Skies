@@ -1,4 +1,5 @@
 """Read the Parquet store with DuckDB, pulling only the days asked for."""
+
 from __future__ import annotations
 
 import datetime as dt

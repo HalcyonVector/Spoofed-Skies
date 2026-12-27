@@ -4,6 +4,7 @@ Expected traffic for a cell at an hour of day is the long-run median of unique
 aircraft seen there over the reference days. A cell-hour is "unknown" when we
 saw too little of what normally flies there, so it is never reported as clean.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,16 +22,17 @@ MIN_AIRCRAFT = 5
 MIN_RATIO = 0.3
 
 # Cell-day model
-MIN_DAYS_SEEN = 3        # a cell-hour needs this many reference days before it has an expectation
-MIN_EXPECTED = 24.0      # expected aircraft-hours per cell-day below this: "sparse", never rated
-OBSERVED_SHARE = 0.5     # share of expected traffic seen for a cell-day (or area-day) to count as observed
-SITE_RADIUS_KM = 150.0   # area around a phantom site whose coverage decides if the site was observable
+MIN_DAYS_SEEN = 3  # a cell-hour needs this many reference days before it has an expectation
+MIN_EXPECTED = 24.0  # expected aircraft-hours per cell-day below this: "sparse", never rated
+OBSERVED_SHARE = 0.5  # share of expected traffic seen for a cell-day (or area-day) to count as observed
+SITE_RADIUS_KM = 150.0  # area around a phantom site whose coverage decides if the site was observable
 
 
 def expected_traffic(cov: pd.DataFrame) -> pd.DataFrame:
     c = cov.assign(hod=cov["hour"].dt.hour)
-    return (c.groupby(["cell_lat", "cell_lon", "hod"], observed=True)["aircraft"]
-             .median().rename("expected").reset_index())
+    return (
+        c.groupby(["cell_lat", "cell_lon", "hod"], observed=True)["aircraft"].median().rename("expected").reset_index()
+    )
 
 
 def label(cov: pd.DataFrame, reference: pd.DataFrame | None = None) -> pd.DataFrame:
@@ -64,8 +66,11 @@ def flight_hours(points: pd.DataFrame) -> float:
 
 def reference(cov: pd.DataFrame) -> pd.DataFrame:
     c = cov.assign(hod=cov["hour"].dt.hour, day=cov["hour"].dt.date)
-    ref = (c.groupby(["cell_lat", "cell_lon", "hod"], observed=True)
-            .agg(expected=("aircraft", "median"), days_seen=("day", "nunique")).reset_index())
+    ref = (
+        c.groupby(["cell_lat", "cell_lon", "hod"], observed=True)
+        .agg(expected=("aircraft", "median"), days_seen=("day", "nunique"))
+        .reset_index()
+    )
     return ref[ref["days_seen"] >= MIN_DAYS_SEEN].reset_index(drop=True)
 
 
@@ -74,18 +79,24 @@ def cell_days(cov: pd.DataFrame, ref: pd.DataFrame) -> pd.DataFrame:
     c = cov.assign(hod=cov["hour"].dt.hour, day=cov["hour"].dt.date)
     days = pd.DataFrame({"day": sorted(c["day"].unique())})
     grid = ref.merge(days, how="cross")
-    m = grid.merge(c[["cell_lat", "cell_lon", "hod", "day", "aircraft"]],
-                   on=["cell_lat", "cell_lon", "hod", "day"], how="left")
+    m = grid.merge(
+        c[["cell_lat", "cell_lon", "hod", "day", "aircraft"]], on=["cell_lat", "cell_lon", "hod", "day"], how="left"
+    )
     m["seen"] = np.minimum(m["aircraft"].fillna(0), m["expected"])
-    cd = (m.groupby(["day", "cell_lat", "cell_lon"], observed=True)
-           .agg(expected=("expected", "sum"), seen=("seen", "sum")).reset_index())
+    cd = (
+        m.groupby(["day", "cell_lat", "cell_lon"], observed=True)
+        .agg(expected=("expected", "sum"), seen=("seen", "sum"))
+        .reset_index()
+    )
     cd["completeness"] = cd["seen"] / cd["expected"]
-    cd["status"] = np.where(cd["expected"] < MIN_EXPECTED, "sparse",
-                            np.where(cd["completeness"] >= OBSERVED_SHARE, "observed", "unknown"))
+    cd["status"] = np.where(
+        cd["expected"] < MIN_EXPECTED, "sparse", np.where(cd["completeness"] >= OBSERVED_SHARE, "observed", "unknown")
+    )
     lat_c = cd["cell_lat"].astype(float) + geo.CELL_DEG / 2
     lon_c = cd["cell_lon"].astype(float) + geo.CELL_DEG / 2
-    cells = pd.DataFrame({"cell_lat": cd["cell_lat"], "cell_lon": cd["cell_lon"],
-                          "lat_c": lat_c, "lon_c": lon_c}).drop_duplicates(["cell_lat", "cell_lon"])
+    cells = pd.DataFrame(
+        {"cell_lat": cd["cell_lat"], "cell_lon": cd["cell_lon"], "lat_c": lat_c, "lon_c": lon_c}
+    ).drop_duplicates(["cell_lat", "cell_lon"])
     cells["fir"] = airspace.fir_of(cells["lat_c"], cells["lon_c"])
     cells["india"] = np.isin(cells["fir"], airspace.INDIA)
     return cd.merge(cells, on=["cell_lat", "cell_lon"])
@@ -94,9 +105,16 @@ def cell_days(cov: pd.DataFrame, ref: pd.DataFrame) -> pd.DataFrame:
 def area_days(cd: pd.DataFrame, by: str | list[str]) -> pd.DataFrame:
     """Traffic-weighted completeness for groups of cells (e.g. by FIR) per day."""
     rated = cd[cd["status"] != "sparse"]
-    g = rated.groupby(["day"] + ([by] if isinstance(by, str) else by), observed=True).agg(
-        cells=("completeness", "size"), expected=("expected", "sum"), seen=("seen", "sum"),
-        observed_cells=("status", lambda s: int((s == "observed").sum()))).reset_index()
+    g = (
+        rated.groupby(["day"] + ([by] if isinstance(by, str) else by), observed=True)
+        .agg(
+            cells=("completeness", "size"),
+            expected=("expected", "sum"),
+            seen=("seen", "sum"),
+            observed_cells=("status", lambda s: int((s == "observed").sum())),
+        )
+        .reset_index()
+    )
     g["completeness"] = g["seen"] / g["expected"]
     g["observed"] = g["completeness"] >= OBSERVED_SHARE
     return g
@@ -120,8 +138,9 @@ def cells_days(cd: pd.DataFrame, cells: pd.DataFrame) -> pd.DataFrame:
     point: a phantom over Myanmar can capture aircraft received hundreds of km away.
     """
     k = cells[["cell_lat", "cell_lon"]].astype("float32").drop_duplicates()
-    near = cd.assign(cell_lat=cd["cell_lat"].astype("float32"), cell_lon=cd["cell_lon"].astype("float32")) \
-        .merge(k, on=["cell_lat", "cell_lon"])
+    near = cd.assign(cell_lat=cd["cell_lat"].astype("float32"), cell_lon=cd["cell_lon"].astype("float32")).merge(
+        k, on=["cell_lat", "cell_lon"]
+    )
     g = near.groupby("day").agg(expected=("expected", "sum"), seen=("seen", "sum")).reset_index()
     g["completeness"] = g["seen"] / g["expected"]
     g["observed"] = g["completeness"] >= OBSERVED_SHARE
@@ -130,6 +149,7 @@ def cells_days(cd: pd.DataFrame, cells: pd.DataFrame) -> pd.DataFrame:
 
 def load_all(data: Path) -> pd.DataFrame:
     import duckdb
+
     glob = (data / "coverage" / "**" / "*.parquet").as_posix()
     con = duckdb.connect()
     try:

@@ -12,6 +12,7 @@ After looking at data/kaggle_next:
    descriptions sent by its upload tool. If those of sites.csv are gone, type them in again from DATA_DICTIONARY.md.
 3. Replace data/kaggle with data/kaggle_next, so the next month starts from what is published.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,8 +28,18 @@ import pandas as pd
 from dataset import build
 
 OLD, NEW, WORK = Path("data/kaggle"), Path("data/kaggle_next"), Path("data/month")
-FILES = ["false_positions.csv", "sites.csv", "entries.parquet", "events.csv", "daily_summary.csv", "border_trend_test.csv",
-         "jamming_cells.parquet", "coverage.parquet", "scenes.csv", "labelled_tracks.parquet"]
+FILES = [
+    "false_positions.csv",
+    "sites.csv",
+    "entries.parquet",
+    "events.csv",
+    "daily_summary.csv",
+    "border_trend_test.csv",
+    "jamming_cells.parquet",
+    "coverage.parquet",
+    "scenes.csv",
+    "labelled_tracks.parquet",
+]
 
 
 def last_month_end(today: dt.date) -> str:
@@ -53,23 +64,48 @@ def changed(old: pd.DataFrame, new: pd.DataFrame, done: str | None = None) -> bo
 
 def fetch(tag: str, folder: Path, pattern: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["gh", "release", "download", tag, "--dir", str(folder), "--clobber", "--pattern", pattern], check=True)
+    subprocess.run(
+        ["gh", "release", "download", tag, "--dir", str(folder), "--clobber", "--pattern", pattern], check=True
+    )
 
 
 def cover() -> None:
     """Draw the cover from the new files with whichever of Chrome or Edge is installed."""
-    found = [p for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
-             if Path(p).exists()] + [p for p in map(shutil.which, ("google-chrome", "chromium")) if p]
+    found = [
+        p
+        for p in (
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        )
+        if Path(p).exists()
+    ] + [p for p in map(shutil.which, ("google-chrome", "chromium")) if p]
     if not found:
         print("No Chrome or Edge found, so the cover was not redrawn.")
         return
     to = (NEW / "dataset-cover-image.png").resolve()
-    server = subprocess.Popen([sys.executable, "-m", "http.server", "8155", "--bind", "127.0.0.1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    server = subprocess.Popen(
+        [sys.executable, "-m", "http.server", "8155", "--bind", "127.0.0.1"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     try:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-            subprocess.run([found[0], "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={profile}", "--force-device-scale-factor=2",
-                            "--window-size=1120,560", "--virtual-time-budget=9000", f"--screenshot={to}",
-                            f"http://127.0.0.1:8155/dataset/cover.html?dir=/{NEW.as_posix()}"], timeout=60, stderr=subprocess.DEVNULL)
+            subprocess.run(
+                [
+                    found[0],
+                    "--headless=new",
+                    "--disable-gpu",
+                    "--hide-scrollbars",
+                    f"--user-data-dir={profile}",
+                    "--force-device-scale-factor=2",
+                    "--window-size=1120,560",
+                    "--virtual-time-budget=9000",
+                    f"--screenshot={to}",
+                    f"http://127.0.0.1:8155/dataset/cover.html?dir=/{NEW.as_posix()}",
+                ],
+                timeout=60,
+                stderr=subprocess.DEVNULL,
+            )
     finally:
         server.terminate()
     print(f"Cover: {to}" if to.exists() else "The cover was not drawn.")
@@ -77,7 +113,7 @@ def cover() -> None:
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--to", default=last_month_end(dt.datetime.now(dt.timezone.utc).date()))
+    ap.add_argument("--to", default=last_month_end(dt.datetime.now(dt.UTC).date()))
     a = ap.parse_args(argv)
     lost = [f for f in FILES if not (OLD / f).exists()]
     if lost:
@@ -103,7 +139,9 @@ def main(argv=None) -> None:
         jam = pd.concat([pd.read_parquet(p).assign(day=p.stem[-10:]) for p in days], ignore_index=True)
         jam.to_parquet(WORK / "all_jam_cells.parquet", index=False)
 
-    build.main(["--src", str(WORK), "--atlas", str(WORK / "data.json"), "--to", a.to, "--keep", str(OLD), "--out", str(NEW)])
+    build.main(
+        ["--src", str(WORK), "--atlas", str(WORK / "data.json"), "--to", a.to, "--keep", str(OLD), "--out", str(NEW)]
+    )
 
     print(f"\n{'file':26}{'published':>12}{'new':>12}")
     wrong = []

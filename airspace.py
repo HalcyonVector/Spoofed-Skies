@@ -4,6 +4,7 @@ Boundaries come from reference/firs.geojson (see reference/NOTICE.md). India's
 four FIRs (Delhi, Mumbai, Kolkata, Chennai) are checked first, so where the
 community-drawn polygons overlap a neighbour the position counts as Indian.
 """
+
 from __future__ import annotations
 
 import json
@@ -23,8 +24,13 @@ def firs() -> list[dict]:
     for f in doc["features"]:
         rings = [np.asarray(ring, dtype=float) for poly in f["geometry"]["coordinates"] for ring in poly]
         allpts = np.vstack(rings)
-        out.append({**f["properties"], "rings": rings,
-                    "bbox": (allpts[:, 0].min(), allpts[:, 0].max(), allpts[:, 1].min(), allpts[:, 1].max())})
+        out.append(
+            {
+                **f["properties"],
+                "rings": rings,
+                "bbox": (allpts[:, 0].min(), allpts[:, 0].max(), allpts[:, 1].min(), allpts[:, 1].max()),
+            }
+        )
     return out
 
 

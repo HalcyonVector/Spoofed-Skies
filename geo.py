@@ -1,4 +1,5 @@
 """Shared geography: the India study box, airports and distance helpers."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -36,10 +37,7 @@ AIRPORTS = {
 
 
 def in_box(lat, lon, margin: float = 0.0):
-    return (
-        (lat >= LAT_MIN - margin) & (lat <= LAT_MAX + margin)
-        & (lon >= LON_MIN - margin) & (lon <= LON_MAX + margin)
-    )
+    return (lat >= LAT_MIN - margin) & (lat <= LAT_MAX + margin) & (lon >= LON_MIN - margin) & (lon <= LON_MAX + margin)
 
 
 def haversine_km(lat1, lon1, lat2, lon2):

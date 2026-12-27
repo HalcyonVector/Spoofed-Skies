@@ -5,6 +5,7 @@ inside rolling time windows. A cluster that collects several *different*
 aircraft at nearly the same spot is one spoofing emitter's target point.
 Clusters from overlapping windows that sit at the same place are merged.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -19,8 +20,23 @@ WINDOW = pd.Timedelta(hours=6)
 STEP = pd.Timedelta(hours=3)
 MERGE_KM = 5.0
 
-COLS = ["phantom_id", "kinds", "lat", "lon", "start", "end", "aircraft", "jumps", "frozen_share",
-        "nic_high_share", "alt_min", "alt_max", "origin_spread_km", "hexes", "jump_ids"]
+COLS = [
+    "phantom_id",
+    "kinds",
+    "lat",
+    "lon",
+    "start",
+    "end",
+    "aircraft",
+    "jumps",
+    "frozen_share",
+    "nic_high_share",
+    "alt_min",
+    "alt_max",
+    "origin_spread_km",
+    "hexes",
+    "jump_ids",
+]
 
 
 def _cluster(j: pd.DataFrame) -> list[set[int]]:
@@ -71,23 +87,32 @@ def phantom_points(jumps: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for k, m in enumerate(sorted(merged, key=lambda s: by_id.loc[list(s), "ts"].min())):
         c = by_id.loc[sorted(m)]
-        rows.append({
-            "phantom_id": k,
-            "kinds": ",".join(f"{a}:{b}" for a, b in c["kind"].value_counts().items()) if "kind" in c else "jump",
-            "lat": float(c["lat"].median()), "lon": float(c["lon"].median()),
-            "start": c["ts"].min(), "end": c["ts"].max(),
-            "aircraft": int(c["hex"].nunique()), "jumps": int(len(c)),
-            "frozen_share": float(c["frozen"].mean()),
-            "nic_high_share": float((c["nic_after"] >= 7).mean()),
-            "alt_min": float(np.nanmin(c["alt_baro"])) if c["alt_baro"].notna().any() else np.nan,
-            "alt_max": float(np.nanmax(c["alt_baro"])) if c["alt_baro"].notna().any() else np.nan,
-            # unrelated victims come from different places; one aircraft glitching does not
-            "origin_spread_km": float(np.nanmax(geo.haversine_km(
-                c["from_lat"].median(), c["from_lon"].median(), c["from_lat"], c["from_lon"])))
-                if c["from_lat"].notna().any() else np.nan,
-            "hexes": ",".join(sorted(c["hex"].unique())),
-            "jump_ids": ",".join(map(str, sorted(m))),
-        })
+        rows.append(
+            {
+                "phantom_id": k,
+                "kinds": ",".join(f"{a}:{b}" for a, b in c["kind"].value_counts().items()) if "kind" in c else "jump",
+                "lat": float(c["lat"].median()),
+                "lon": float(c["lon"].median()),
+                "start": c["ts"].min(),
+                "end": c["ts"].max(),
+                "aircraft": int(c["hex"].nunique()),
+                "jumps": int(len(c)),
+                "frozen_share": float(c["frozen"].mean()),
+                "nic_high_share": float((c["nic_after"] >= 7).mean()),
+                "alt_min": float(np.nanmin(c["alt_baro"])) if c["alt_baro"].notna().any() else np.nan,
+                "alt_max": float(np.nanmax(c["alt_baro"])) if c["alt_baro"].notna().any() else np.nan,
+                # unrelated victims come from different places; one aircraft glitching does not
+                "origin_spread_km": float(
+                    np.nanmax(
+                        geo.haversine_km(c["from_lat"].median(), c["from_lon"].median(), c["from_lat"], c["from_lon"])
+                    )
+                )
+                if c["from_lat"].notna().any()
+                else np.nan,
+                "hexes": ",".join(sorted(c["hex"].unique())),
+                "jump_ids": ",".join(map(str, sorted(m))),
+            }
+        )
     return pd.DataFrame(rows, columns=COLS)
 
 
@@ -98,7 +123,9 @@ def emitter_footprint(jumps: pd.DataFrame, phantom: pd.Series) -> dict:
     return {
         "capture_lat": float(c["from_lat"].median()),
         "capture_lon": float(c["from_lon"].median()),
-        "capture_radius_km": float(np.nanmax(geo.haversine_km(
-            c["from_lat"].median(), c["from_lon"].median(), c["from_lat"], c["from_lon"])))
-            if c["from_lat"].notna().any() else float("nan"),
+        "capture_radius_km": float(
+            np.nanmax(geo.haversine_km(c["from_lat"].median(), c["from_lon"].median(), c["from_lat"], c["from_lon"]))
+        )
+        if c["from_lat"].notna().any()
+        else float("nan"),
     }

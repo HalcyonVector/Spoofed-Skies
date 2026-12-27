@@ -8,6 +8,7 @@ data/derived/all_<table>.parquet with a `day` column, plus a per-day summary
 in data/derived/summary.csv. Days missing from the local store are skipped
 and listed.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,8 +22,11 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from detect import coverage, run  # noqa: E402
-from detect import store  # noqa: E402
+from detect import (  # noqa: E402
+    coverage,
+    run,
+    store,  # noqa: E402
+)
 
 log = logging.getLogger("batch")
 TABLES = ("events", "phantoms", "jumps", "jam_cells")

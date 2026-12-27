@@ -88,8 +88,13 @@ def test_slow_jets_on_a_moving_phantom_orbit_cluster_at_its_centre():
         df.loc[sel, "lat"] = centre[0] + r_km / 111.2 * np.cos(ang)
         df.loc[sel, "lon"] = centre[1] + r_km / (111.2 * np.cos(np.radians(centre[0]))) * np.sin(ang)
         df.loc[sel, "gs"] = 97.0
-        df = df.drop(df.index[(df["hex"] == h) & (df["ts"] < df.loc[sel[0], "ts"])
-                              & (df["ts"] >= df.loc[sel[0], "ts"] - pd.Timedelta(minutes=3))])
+        df = df.drop(
+            df.index[
+                (df["hex"] == h)
+                & (df["ts"] < df.loc[sel[0], "ts"])
+                & (df["ts"] >= df.loc[sel[0], "ts"] - pd.Timedelta(minutes=3))
+            ]
+        )
     e = spoofing.entries(df)
     assert set(e.loc[e["kind"] == "slow", "hex"]) == set(victims)
     ph = phantom.phantom_points(e)
@@ -107,13 +112,14 @@ def test_slow_light_aircraft_are_ignored():
 
 def test_category_decides_before_type():
     from detect.spoofing import fast_aircraft
-    assert fast_aircraft(None, "A5")          # heavy with unknown type counts
+
+    assert fast_aircraft(None, "A5")  # heavy with unknown type counts
     assert fast_aircraft("A20N", "A3")
-    assert not fast_aircraft("A20N", "A7")    # category says rotorcraft: trust it
+    assert not fast_aircraft("A20N", "A7")  # category says rotorcraft: trust it
     assert not fast_aircraft(None, "A1")
-    assert fast_aircraft("C56X", "A2")        # small: needs a jet type
+    assert fast_aircraft("C56X", "A2")  # small: needs a jet type
     assert not fast_aircraft("AT76", "A2")
-    assert fast_aircraft("A21N", None)        # files without the column fall back to type
+    assert fast_aircraft("A21N", None)  # files without the column fall back to type
     assert not fast_aircraft(None, None)
 
 

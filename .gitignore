@@ -6,3 +6,7 @@ data/
 ROADMAP.md
 *.tar
 *.tar.a?
+
+# linting
+node_modules/
+.ruff_cache/

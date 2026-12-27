@@ -6,6 +6,7 @@ India box widened to the whole world so every row is exercised).
 
     python -m ingest.probe_format 2023-11-15 2024-06-01 2025-11-05 2026-12-01
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,7 +31,7 @@ def probe(day: dt.date) -> dict:
         return {"date": str(day), "status": "no release"}
     r.raise_for_status()
     b = r.content
-    off = next((i for i in range(0, len(b) - 512, 512) if b[i + 257:i + 262] == b"ustar"), None)
+    off = next((i for i in range(0, len(b) - 512, 512) if b[i + 257 : i + 262] == b"ustar"), None)
     if off is None:
         return {"date": str(day), "status": "no tar header in slice"}
     raws = []
@@ -48,8 +49,11 @@ def probe(day: dt.date) -> dict:
         pdy.BATCH_BYTES, (pdy.LAT0, pdy.LAT1, pdy.LON0, pdy.LON1) = old
     df = pdy.rows_to_frame(rows) if rows else None
     return {
-        "date": str(day), "status": "ok" if rows and not bad else "check",
-        "traces": len(raws), "rows": len(rows), "bad": bad,
+        "date": str(day),
+        "status": "ok" if rows and not bad else "check",
+        "traces": len(raws),
+        "rows": len(rows),
+        "bad": bad,
         "nic_share": round(float(df["nic"].notna().mean()), 4) if df is not None else None,
         "sources": sorted(df["src"].dropna().unique().tolist()) if df is not None else [],
     }

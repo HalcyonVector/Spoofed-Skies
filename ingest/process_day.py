@@ -10,6 +10,7 @@ Writes
 Nothing is extracted to disk: the tar is read as a stream and each trace is
 decoded in memory by a pool of worker processes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,7 +25,6 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import numpy as np
 import orjson
 import pandas as pd
 import pyarrow as pa
@@ -39,32 +39,50 @@ LAT0, LAT1 = geo.LAT_MIN - geo.MARGIN_DEG, geo.LAT_MAX + geo.MARGIN_DEG
 LON0, LON1 = geo.LON_MIN - geo.MARGIN_DEG, geo.LON_MAX + geo.MARGIN_DEG
 
 COLUMNS = [
-    "ts", "hex", "reg", "actype", "lat", "lon", "alt_baro", "alt_geom", "ground",
-    "gs", "track", "vrate", "nic", "nacp", "sil", "src", "flags", "category",
+    "ts",
+    "hex",
+    "reg",
+    "actype",
+    "lat",
+    "lon",
+    "alt_baro",
+    "alt_geom",
+    "ground",
+    "gs",
+    "track",
+    "vrate",
+    "nic",
+    "nacp",
+    "sil",
+    "src",
+    "flags",
+    "category",
 ]
-SCHEMA = pa.schema([
-    ("ts", pa.timestamp("ms", tz="UTC")),
-    ("hex", pa.string()),
-    ("reg", pa.string()),
-    ("actype", pa.string()),
-    ("lat", pa.float64()),
-    ("lon", pa.float64()),
-    ("alt_baro", pa.int32()),
-    ("alt_geom", pa.int32()),
-    ("ground", pa.bool_()),
-    ("gs", pa.float32()),
-    ("track", pa.float32()),
-    ("vrate", pa.int32()),
-    ("nic", pa.int8()),
-    ("nacp", pa.int8()),
-    ("sil", pa.int8()),
-    ("src", pa.string()),
-    ("flags", pa.int16()),
-    # ADS-B emitter category: A1 light, A2 small, A3 large, A4 B757-class, A5 heavy,
-    # A6 high performance, A7 rotorcraft, B1-B7 gliders/UAV/etc. Added Dec 2026;
-    # files written before then lack the column.
-    ("category", pa.string()),
-])
+SCHEMA = pa.schema(
+    [
+        ("ts", pa.timestamp("ms", tz="UTC")),
+        ("hex", pa.string()),
+        ("reg", pa.string()),
+        ("actype", pa.string()),
+        ("lat", pa.float64()),
+        ("lon", pa.float64()),
+        ("alt_baro", pa.int32()),
+        ("alt_geom", pa.int32()),
+        ("ground", pa.bool_()),
+        ("gs", pa.float32()),
+        ("track", pa.float32()),
+        ("vrate", pa.int32()),
+        ("nic", pa.int8()),
+        ("nacp", pa.int8()),
+        ("sil", pa.int8()),
+        ("src", pa.string()),
+        ("flags", pa.int16()),
+        # ADS-B emitter category: A1 light, A2 small, A3 large, A4 B757-class, A5 heavy,
+        # A6 high performance, A7 rotorcraft, B1-B7 gliders/UAV/etc. Added Dec 2026;
+        # files written before then lack the column.
+        ("category", pa.string()),
+    ]
+)
 BATCH_BYTES = 64 << 20  # bytes of compressed traces handed to a worker at once
 
 
@@ -101,17 +119,28 @@ def parse_trace(raw: bytes) -> list[tuple]:
             continue
         alt = r[3]
         ground = alt == "ground"
-        out.append((
-            base + r[0], hexid, reg, actype, lat, lon,
-            None if ground else _num(alt),
-            _num(r[10]) if len(r) > 10 else None,
-            ground,
-            _num(r[4]), _num(r[5]), _num(r[7]),
-            nic, nacp, sil,
-            r[9] if len(r) > 9 else None,
-            r[6] if isinstance(r[6], int) else 0,
-            category,
-        ))
+        out.append(
+            (
+                base + r[0],
+                hexid,
+                reg,
+                actype,
+                lat,
+                lon,
+                None if ground else _num(alt),
+                _num(r[10]) if len(r) > 10 else None,
+                ground,
+                _num(r[4]),
+                _num(r[5]),
+                _num(r[7]),
+                nic,
+                nacp,
+                sil,
+                r[9] if len(r) > 9 else None,
+                r[6] if isinstance(r[6], int) else 0,
+                category,
+            )
+        )
     return out
 
 
@@ -148,8 +177,14 @@ def iter_trace_batches(fileobj):
 def rows_to_frame(rows: list[tuple]) -> pd.DataFrame:
     df = pd.DataFrame.from_records(rows, columns=COLUMNS)
     df["ts"] = pd.to_datetime((df["ts"] * 1000).round().astype("int64"), unit="ms", utc=True)
-    for c, t in [("alt_baro", "Int32"), ("alt_geom", "Int32"), ("vrate", "Int32"),
-                 ("nic", "Int8"), ("nacp", "Int8"), ("sil", "Int8")]:
+    for c, t in [
+        ("alt_baro", "Int32"),
+        ("alt_geom", "Int32"),
+        ("vrate", "Int32"),
+        ("nic", "Int8"),
+        ("nacp", "Int8"),
+        ("sil", "Int8"),
+    ]:
         df[c] = pd.to_numeric(df[c], errors="coerce").round().astype(t)
     for c in ("gs", "track"):
         df[c] = pd.to_numeric(df[c], errors="coerce").astype("float32")
@@ -164,13 +199,15 @@ def coverage_table(df: pd.DataFrame) -> pd.DataFrame:
     if inside.empty:
         return pd.DataFrame(columns=["hour", "cell_lat", "cell_lon", "aircraft", "points", "points_nic"])
     clat, clon = geo.cell_of(inside["lat"].to_numpy(), inside["lon"].to_numpy())
-    t = pd.DataFrame({
-        "hour": inside["ts"].dt.floor("h"),
-        "cell_lat": clat.astype("float32"),
-        "cell_lon": clon.astype("float32"),
-        "hex": inside["hex"],
-        "has_nic": inside["nic"].notna(),
-    })
+    t = pd.DataFrame(
+        {
+            "hour": inside["ts"].dt.floor("h"),
+            "cell_lat": clat.astype("float32"),
+            "cell_lon": clon.astype("float32"),
+            "hex": inside["hex"],
+            "has_nic": inside["nic"].notna(),
+        }
+    )
     g = t.groupby(["hour", "cell_lat", "cell_lon"], observed=True)
     return g.agg(aircraft=("hex", "nunique"), points=("hex", "size"), points_nic=("has_nic", "sum")).reset_index()
 
@@ -235,6 +272,7 @@ def main(argv=None) -> int:
             stats = process(f, args.date, args.out, args.workers)
     else:
         from ingest.download import DayStream
+
         stream = DayStream(args.date)
         stats = process(io.BufferedReader(stream, buffer_size=8 << 20), args.date, args.out, args.workers)
         stats["downloaded_gb"] = round(stream.bytes_read / 1e9, 2)

@@ -18,6 +18,7 @@ The same test is run on the apparent lull of July to September 2026.
 
     python -m studies.border_trend
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -36,7 +37,7 @@ from detect import phantom, spoofing, store  # noqa: E402
 
 DATA, OUT = Path("data"), Path("data/derived")
 LAT, LON = (29.0, 33.5), (72.5, 76.5)
-MIN_AC_HOURS = 300   # early median is about 420; leaves out partial days
+MIN_AC_HOURS = 300  # early median is about 420; leaves out partial days
 EARLY_END = "2024-04-01"
 REPS = 3
 # July to September 2026 looks quiet, but its days also have the thinnest data.
@@ -56,6 +57,7 @@ def load(day: str) -> pd.DataFrame:
 def border_density() -> pd.DataFrame:
     """Aircraft-hours per day in the box, for every stored day."""
     import duckdb
+
     con = duckdb.connect()
     con.execute("SET TimeZone='UTC'")
     df = con.execute(f"""SELECT CAST(date AS VARCHAR) AS day, count(*) AS pts, count(DISTINCT hex) AS ac,
@@ -103,9 +105,16 @@ def thin_uniform(p: pd.DataFrame, ac_hours: int, rate: float, rng) -> pd.DataFra
 
 
 def measure(p: pd.DataFrame) -> dict:
-    r = {"ac": p["hex"].nunique(), "ac_hours": len(p[["hex", "hour"]].drop_duplicates()), "pts": len(p),
-         "has_category": float(p["category"].notna().mean()) if len(p) else np.nan,
-         "phantoms": 0, "border_phantoms": 0, "victims": 0, "entries": 0}
+    r = {
+        "ac": p["hex"].nunique(),
+        "ac_hours": len(p[["hex", "hour"]].drop_duplicates()),
+        "pts": len(p),
+        "has_category": float(p["category"].notna().mean()) if len(p) else np.nan,
+        "phantoms": 0,
+        "border_phantoms": 0,
+        "victims": 0,
+        "entries": 0,
+    }
     if p.empty:
         return r
     p = p.drop(columns=STRATA)
@@ -136,17 +145,22 @@ def work(job) -> list[dict]:
 
 def compare(a: pd.DataFrame, b: pd.DataFrame, rng) -> dict:
     """Share of days with a border phantom in two groups, with a bootstrap interval over days."""
+
     def per_day(x):
         x = x.assign(hit=(x["border_phantoms"] > 0).astype(float))
         return x.groupby("day")[["hit", "victims", "ac_hours", "pts"]].mean()
+
     a, b = per_day(a), per_day(b)
     ha, hb = a["hit"].to_numpy(), b["hit"].to_numpy()
     d = [rng.choice(hb, len(hb)).mean() - rng.choice(ha, len(ha)).mean() for _ in range(4000)]
     lo, hi = np.percentile(d, [2.5, 97.5])
-    return {"days": [len(a), len(b)], "share": [round(ha.mean(), 3), round(hb.mean(), 3)],
-            "diff_ci": [round(lo, 3), round(hi, 3)],
-            "victims": [round(a["victims"].mean(), 2), round(b["victims"].mean(), 2)],
-            "ac_hours": [round(a["ac_hours"].median()), round(b["ac_hours"].median())]}
+    return {
+        "days": [len(a), len(b)],
+        "share": [round(ha.mean(), 3), round(hb.mean(), 3)],
+        "diff_ci": [round(lo, 3), round(hi, 3)],
+        "victims": [round(a["victims"].mean(), 2), round(b["victims"].mean(), 2)],
+        "ac_hours": [round(a["ac_hours"].median()), round(b["ac_hours"].median())],
+    }
 
 
 def main() -> None:
@@ -158,8 +172,10 @@ def main() -> None:
     rng = np.random.default_rng(7)
 
     def jobs(test, partners, salt):
-        return [(d, list(rng.choice([e for e in partners if e != d], REPS, replace=False)), salt + 1000 * i)
-                for i, d in enumerate(test)]
+        return [
+            (d, list(rng.choice([e for e in partners if e != d], REPS, replace=False)), salt + 1000 * i)
+            for i, d in enumerate(test)
+        ]
 
     with ProcessPoolExecutor(4) as ex:
         trend = pd.DataFrame([x for r in ex.map(work, jobs(days, early, 0)) for x in r])

@@ -12,6 +12,7 @@ Baseline
     the archive itself goes back to 16 Feb 2023) to the last published day,
     seeded so the list is reproducible
 """
+
 from __future__ import annotations
 
 import datetime as dt

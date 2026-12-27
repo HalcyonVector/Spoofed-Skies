@@ -6,6 +6,7 @@ Trained only on injected cases in quiet days, then run on the 40 real spoofed sc
 has seen neither the days nor any real false position. Quiet days are scored by a model and
 threshold that did not use them, and give the false alarm rate to compare with.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -20,7 +21,7 @@ OUT = Path("data/derived")
 
 
 def fit(train_ids, cal_ids, seed=0):
-    f = b.prepare(b.inject(b.clean(b.load(train_ids)), .5, seed))
+    f = b.prepare(b.inject(b.clean(b.load(train_ids)), 0.5, seed))
     cols = [c for c in drift.columns(f) if c != "row"]
     m = drift.train(f[cols], f["label"].to_numpy(), seed)
     d = b.clean(b.load(cal_ids))
@@ -35,9 +36,23 @@ def alarms(d: pd.DataFrame, m, cols, thr) -> pd.DataFrame:
     flag = drift.persistent(f, f["score"].to_numpy(), thr)
     h = f[flag].copy()
     h["ep"] = (h["hex"].ne(h["hex"].shift()) | (h["t"].diff() > 600)).cumsum()
-    a = h.groupby("ep").agg(hex=("hex", "first"), start=("t", "min"), end=("t", "max"), lat=("lat", "median"), lon=("lon", "median"),
-                            alt=("alt", "median"), gs=("gs", "median"), res_km=("res_km_300", "max"), alt_shift=("alt_shift_300", "max"),
-                            score=("score", "max"), n=("t", "size")).reset_index(drop=True)
+    a = (
+        h.groupby("ep")
+        .agg(
+            hex=("hex", "first"),
+            start=("t", "min"),
+            end=("t", "max"),
+            lat=("lat", "median"),
+            lon=("lon", "median"),
+            alt=("alt", "median"),
+            gs=("gs", "median"),
+            res_km=("res_km_300", "max"),
+            alt_shift=("alt_shift_300", "max"),
+            score=("score", "max"),
+            n=("t", "size"),
+        )
+        .reset_index(drop=True)
+    )
     lab = d[d["on_false_position"]].groupby("hex")["t"].agg(["min", "max"])
     a = a.join(lab, on="hex")
     a["known"] = (a["start"] <= a["max"] + 600) & (a["end"] >= a["min"] - 600)
@@ -58,7 +73,7 @@ def main() -> None:
     sc = pd.read_csv(b.SCENES)
     fold = folds()
     out = []
-    for k in range(4):        # quiet scenes, each scored without having been used
+    for k in range(4):  # quiet scenes, each scored without having been used
         te, ca = fold.index[fold == k], fold.index[fold == (k + 1) % 4]
         m, cols, thr = fit(fold.index[(fold != k) & (fold != (k + 1) % 4)], ca, k)
         for s in te:
@@ -77,17 +92,29 @@ def main() -> None:
     a.to_parquet(OUT / "drift_alarms.parquet", index=False)
     r = pd.DataFrame(rec, columns=["scene_id", "aircraft", "found"]).merge(sc[["scene_id", "region"]])
     r.to_csv(OUT / "drift_recall.csv", index=False)
-    h = pd.DataFrame([(s, b.flight_hours(b.load([s]))) for s in sc["scene_id"]], columns=["scene_id", "hours"]).merge(sc[["scene_id", "region", "kind"]])
+    h = pd.DataFrame([(s, b.flight_hours(b.load([s]))) for s in sc["scene_id"]], columns=["scene_id", "hours"]).merge(
+        sc[["scene_id", "region", "kind"]]
+    )
     h.to_csv(OUT / "drift_hours.csv", index=False)
-    print("threshold", round(thr, 4)); print(r.groupby("region")[["aircraft", "found"]].sum())
+    print("threshold", round(thr, 4))
+    print(r.groupby("region")[["aircraft", "found"]].sum())
     t = h.groupby(["region", "kind"])["hours"].sum().to_frame()
     t["new"] = a[~a["known"]].groupby(["region", "kind"]).size()
     t["per_100h"] = t["new"] / t["hours"] * 100
     print(t)
     n = a[~a["known"]]
     with pd.option_context("display.width", 220, "display.max_columns", 30, "display.max_rows", 70):
-        print(n.drop(columns=["known", "hours", "hex"]).round(2).sort_values(["kind", "scene_id", "start"]).groupby("kind").head(35).to_string())
-        print(n.groupby("kind")[["res_km", "alt_shift", "alt", "gs", "nic_med"]].describe(percentiles=[.5]).T.to_string())
+        print(
+            n.drop(columns=["known", "hours", "hex"])
+            .round(2)
+            .sort_values(["kind", "scene_id", "start"])
+            .groupby("kind")
+            .head(35)
+            .to_string()
+        )
+        print(
+            n.groupby("kind")[["res_km", "alt_shift", "alt", "gs", "nic_med"]].describe(percentiles=[0.5]).T.to_string()
+        )
 
 
 if __name__ == "__main__":

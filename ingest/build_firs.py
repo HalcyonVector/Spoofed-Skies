@@ -8,6 +8,7 @@ https://github.com/vatsimnetwork/vatspy-data-project). Only whole FIRs are kept
 These are community-maintained boundaries drawn from published AIPs, not the
 official AIP coordinates, so treat edges as accurate to a few kilometres.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,13 +61,19 @@ def main(argv=None) -> int:
         geom = f["geometry"]
         coords = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
         coords = [[[[round(x, 4), round(y, 4)] for x, y in ring] for ring in poly] for poly in coords]
-        out.append({"type": "Feature",
-                    "properties": {"id": fid, "name": name, "state": state},
-                    "geometry": {"type": "MultiPolygon", "coordinates": coords}})
-    doc = {"type": "FeatureCollection",
-           "attribution": "FIR boundaries from the VATSpy Data Project, CC BY-SA 4.0, "
-                          "https://github.com/vatsimnetwork/vatspy-data-project",
-           "features": out}
+        out.append(
+            {
+                "type": "Feature",
+                "properties": {"id": fid, "name": name, "state": state},
+                "geometry": {"type": "MultiPolygon", "coordinates": coords},
+            }
+        )
+    doc = {
+        "type": "FeatureCollection",
+        "attribution": "FIR boundaries from the VATSpy Data Project, CC BY-SA 4.0, "
+        "https://github.com/vatsimnetwork/vatspy-data-project",
+        "features": out,
+    }
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT} with {len(out)} FIRs")

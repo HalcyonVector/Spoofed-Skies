@@ -5,6 +5,7 @@
 Fix-level precision/recall, plus injection-level recall split by NIC-high and
 NIC-low (an injection counts as caught when any of its fixes is flagged).
 """
+
 from __future__ import annotations
 
 import sys
@@ -55,4 +56,8 @@ if __name__ == "__main__":
     r = run()
     pd.set_option("display.width", 200)
     pd.set_option("display.max_columns", 20)
-    print(r.groupby("model")[["precision", "recall_fix", "recall_nic_high", "recall_nic_low", "recall_drift"]].mean().round(3))
+    print(
+        r.groupby("model")[["precision", "recall_fix", "recall_nic_high", "recall_nic_low", "recall_drift"]]
+        .mean()
+        .round(3)
+    )

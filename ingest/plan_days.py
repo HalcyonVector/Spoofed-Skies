@@ -6,6 +6,7 @@
 `done.txt` holds asset names already uploaded (one per line, from `gh release
 view --json assets`). Prints a JSON list of ISO dates for a workflow matrix.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,8 +38,9 @@ def main(argv=None) -> int:
         wanted = [a.start + dt.timedelta(days=i) for i in range((a.end - a.start).days + 1)]
     else:
         ap.error("give start and end, or --list")
-    todo = [d.isoformat() for d in wanted
-            if asset_name(d) not in done or asset_name(d, "coverage") not in done][: a.max]
+    todo = [d.isoformat() for d in wanted if asset_name(d) not in done or asset_name(d, "coverage") not in done][
+        : a.max
+    ]
     print(json.dumps(todo))
     return 0
 

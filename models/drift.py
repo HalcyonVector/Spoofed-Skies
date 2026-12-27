@@ -9,6 +9,7 @@ two and five minutes of the same flight:
 
 NIC is left out on purpose, so the detector also works when the aircraft claims good GPS.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -18,10 +19,10 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 import geo
 
 WINDOWS = (120.0, 300.0)
-MAX_GAP_S = 60.0        # a longer silence starts a new stretch
-MIN_SPAN_S = 60.0       # need this much history before judging
-GRID_S = 30.0           # one judged report per aircraft per this many seconds
-PERSIST = 3             # judged reports in a row above the threshold before it counts
+MAX_GAP_S = 60.0  # a longer silence starts a new stretch
+MIN_SPAN_S = 60.0  # need this much history before judging
+GRID_S = 30.0  # one judged report per aircraft per this many seconds
+PERSIST = 3  # judged reports in a row above the threshold before it counts
 KM = 111.195
 
 
@@ -88,8 +89,15 @@ def columns(f: pd.DataFrame) -> list[str]:
 
 
 def train(f: pd.DataFrame, y: np.ndarray, seed: int = 0) -> HistGradientBoostingClassifier:
-    m = HistGradientBoostingClassifier(max_iter=250, learning_rate=0.06, max_leaf_nodes=23, l2_regularization=1.0,
-                                       min_samples_leaf=200, class_weight="balanced", random_state=seed)
+    m = HistGradientBoostingClassifier(
+        max_iter=250,
+        learning_rate=0.06,
+        max_leaf_nodes=23,
+        l2_regularization=1.0,
+        min_samples_leaf=200,
+        class_weight="balanced",
+        random_state=seed,
+    )
     return m.fit(f[columns(f)], y)
 
 

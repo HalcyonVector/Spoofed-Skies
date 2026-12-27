@@ -1,7 +1,8 @@
 """Run all detectors over a date range of the local Parquet store.
 
-    python -m detect.run 2025-11-05 [--end 2025-11-06] [--data data] [--out data/derived]
+python -m detect.run 2025-11-05 [--end 2025-11-06] [--data data] [--out data/derived]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,16 +38,24 @@ def label_airspace(cells: pd.DataFrame, ph: pd.DataFrame, ev: pd.DataFrame) -> N
             cells.loc[f, "side"] = airspace.side(la[f], lo[f])
     else:
         cells["fir"], cells["side"] = pd.Series(dtype=object), pd.Series(dtype=object)
-    for df, la, lo in ((ph, ph.get("lat"), ph.get("lon")),
-                       (ev, ev["phantom_lat"].fillna(ev["lat"]) if len(ev) else None,
-                        ev["phantom_lon"].fillna(ev["lon"]) if len(ev) else None)):
+    for df, la, lo in (
+        (ph, ph.get("lat"), ph.get("lon")),
+        (
+            ev,
+            ev["phantom_lat"].fillna(ev["lat"]) if len(ev) else None,
+            ev["phantom_lon"].fillna(ev["lon"]) if len(ev) else None,
+        ),
+    ):
         if len(df):
             df["fir"] = airspace.fir_of(la, lo)
             df["side"] = airspace.side(la, lo)
             df["boundary_km"] = np.round(airspace.india_boundary_km(la, lo), 1)
         else:
-            df["fir"], df["side"], df["boundary_km"] = (pd.Series(dtype=object), pd.Series(dtype=object),
-                                                         pd.Series(dtype=float))
+            df["fir"], df["side"], df["boundary_km"] = (
+                pd.Series(dtype=object),
+                pd.Series(dtype=object),
+                pd.Series(dtype=float),
+            )
 
 
 def run(data: Path, start: dt.date, end: dt.date) -> dict[str, pd.DataFrame]:
@@ -59,8 +68,13 @@ def run(data: Path, start: dt.date, end: dt.date) -> dict[str, pd.DataFrame]:
     ph = phantom.phantom_points(jp)
     ev = events.build(jam, jp, ph)
     label_airspace(cells, ph, ev)
-    log.info("%d jamming cell-hours flagged, %d entries (jumps + stationary runs), %d phantom points, %d events",
-             int(cells["flagged"].sum()), len(jp), len(ph), len(ev))
+    log.info(
+        "%d jamming cell-hours flagged, %d entries (jumps + stationary runs), %d phantom points, %d events",
+        int(cells["flagged"].sum()),
+        len(jp),
+        len(ph),
+        len(ev),
+    )
     return {"jam_cells": cells, "jumps": jp, "phantoms": ph, "events": ev}
 
 

@@ -4,6 +4,7 @@
 
 Needs the derived tables from detect.batch, detect.coverage and studies.border_trend.
 """
+
 from __future__ import annotations
 
 import json
@@ -14,7 +15,6 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import airspace  # noqa: E402
 import geo  # noqa: E402
 from studies.border_trend import LAT, LON, MIN_AC_HOURS  # noqa: E402
 from studies.summarise_starter import _assign, sites, with_coverage  # noqa: E402
@@ -25,17 +25,39 @@ VIEW = (5.0, 38.0, 66.0, 100.5)  # south, north, west, east
 
 # Places used only to describe where a false position sits
 PLACES = {
-    "Pathankot": (32.274, 75.652), "Jammu": (32.733, 74.864), "Amritsar": (31.634, 74.872),
-    "Firozpur": (30.925, 74.613), "Fazilka": (30.403, 74.028), "Sri Ganganagar": (29.910, 73.877),
-    "Anupgarh": (29.191, 73.208), "Gurdaspur": (32.041, 75.403), "Delhi": (28.614, 77.209),
-    "Meerut": (28.984, 77.706), "Hyderabad": (17.385, 78.487), "Imphal": (24.817, 93.937),
-    "Lahore": (31.549, 74.344), "Sialkot": (32.492, 74.531), "Yangon": (16.840, 96.173),
-    "Mandalay": (21.959, 96.089), "Naypyidaw": (19.763, 96.079), "Mawlamyine": (16.491, 97.628),
-    "Dawei": (14.082, 98.194), "Hpa-An": (16.889, 97.634), "Bangkok": (13.756, 100.502),
-    "Kolkata": (22.573, 88.364), "Mumbai": (19.076, 72.878), "Bengaluru": (12.972, 77.594),
-    "Chennai": (13.083, 80.270), "Dhaka": (23.810, 90.413), "Colombo": (6.927, 79.861),
-    "Jodhpur": (26.239, 73.024), "Ahmedabad": (23.023, 72.571), "Srinagar": (34.084, 74.797),
-    "Belgaum": (15.850, 74.498), "Goa": (15.491, 73.828), "Guwahati": (26.145, 91.736),
+    "Pathankot": (32.274, 75.652),
+    "Jammu": (32.733, 74.864),
+    "Amritsar": (31.634, 74.872),
+    "Firozpur": (30.925, 74.613),
+    "Fazilka": (30.403, 74.028),
+    "Sri Ganganagar": (29.910, 73.877),
+    "Anupgarh": (29.191, 73.208),
+    "Gurdaspur": (32.041, 75.403),
+    "Delhi": (28.614, 77.209),
+    "Meerut": (28.984, 77.706),
+    "Hyderabad": (17.385, 78.487),
+    "Imphal": (24.817, 93.937),
+    "Lahore": (31.549, 74.344),
+    "Sialkot": (32.492, 74.531),
+    "Yangon": (16.840, 96.173),
+    "Mandalay": (21.959, 96.089),
+    "Naypyidaw": (19.763, 96.079),
+    "Mawlamyine": (16.491, 97.628),
+    "Dawei": (14.082, 98.194),
+    "Hpa-An": (16.889, 97.634),
+    "Bangkok": (13.756, 100.502),
+    "Kolkata": (22.573, 88.364),
+    "Mumbai": (19.076, 72.878),
+    "Bengaluru": (12.972, 77.594),
+    "Chennai": (13.083, 80.270),
+    "Dhaka": (23.810, 90.413),
+    "Colombo": (6.927, 79.861),
+    "Jodhpur": (26.239, 73.024),
+    "Ahmedabad": (23.023, 72.571),
+    "Srinagar": (34.084, 74.797),
+    "Belgaum": (15.850, 74.498),
+    "Goa": (15.491, 73.828),
+    "Guwahati": (26.145, 91.736),
 }
 LABELLED = ["Delhi", "Mumbai", "Kolkata", "Chennai", "Hyderabad", "Amritsar", "Yangon", "Mandalay", "Dhaka", "Colombo"]
 COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
@@ -51,10 +73,19 @@ def describe(lat: float, lon: float) -> str:
 
 def region_of(ph: pd.DataFrame) -> pd.Series:
     west = ph["side"].isin(["border", "india"]) & ph["lat"].between(*LAT) & ph["lon"].between(*LON)
-    return pd.Series(np.select(
-        [west, geo.haversine_km(ph["lat"], ph["lon"], 28.9, 77.4) < 80,
-         geo.haversine_km(ph["lat"], ph["lon"], *PLACES["Hyderabad"]) < 60, ph["fir"].eq("VYYF")],
-        ["west", "delhi", "hyderabad", "myanmar"], "other"), index=ph.index)
+    return pd.Series(
+        np.select(
+            [
+                west,
+                geo.haversine_km(ph["lat"], ph["lon"], 28.9, 77.4) < 80,
+                geo.haversine_km(ph["lat"], ph["lon"], *PLACES["Hyderabad"]) < 60,
+                ph["fir"].eq("VYYF"),
+            ],
+            ["west", "delhi", "hyderabad", "myanmar"],
+            "other",
+        ),
+        index=ph.index,
+    )
 
 
 def artefact(ph: pd.DataFrame) -> pd.Series:
@@ -66,7 +97,9 @@ def artefact(ph: pd.DataFrame) -> pd.Series:
 def drop_events(ev: pd.DataFrame, bad: pd.DataFrame) -> pd.DataFrame:
     """Leave out the events that came from excluded false positions."""
     known = set(zip(bad["day"].astype(str), bad["lat"].round(3), bad["lon"].round(3)))
-    return ev[[k not in known for k in zip(ev["day"].astype(str), ev["phantom_lat"].round(3), ev["phantom_lon"].round(3))]].copy()
+    return ev[
+        [k not in known for k in zip(ev["day"].astype(str), ev["phantom_lat"].round(3), ev["phantom_lon"].round(3))]
+    ].copy()
 
 
 def coastline() -> list:
@@ -74,7 +107,7 @@ def coastline() -> list:
     out = []
     for f in json.loads(COAST.read_text(encoding="utf8"))["features"]:
         g = f["geometry"]
-        for line in ([g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]):
+        for line in [g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]:
             seg = []
             for lo, la in line:
                 if w - 1 <= lo <= e + 1 and s - 1 <= la <= n + 1:
@@ -92,9 +125,14 @@ def fir_lines() -> list:
     out = []
     for f in g["features"]:
         polys = [f["geometry"]["coordinates"]] if f["geometry"]["type"] == "Polygon" else f["geometry"]["coordinates"]
-        out.append({"id": f["properties"]["id"], "name": f["properties"]["name"],
-                    "india": f["properties"]["state"] == "India",
-                    "rings": [[[round(y, 2), round(x, 2)] for x, y in p[0]] for p in polys]})
+        out.append(
+            {
+                "id": f["properties"]["id"],
+                "name": f["properties"]["name"],
+                "india": f["properties"]["state"] == "India",
+                "rings": [[[round(y, 2), round(x, 2)] for x, y in p[0]] for p in polys],
+            }
+        )
     return out
 
 
@@ -119,13 +157,25 @@ def main() -> None:
     reg = ph.groupby("site")["region"].agg(lambda s: s.mode()[0])
     rows = []
     for k, r in g[g["days"] >= 2].iterrows():
-        rows.append({
-            "id": int(k), "name": describe(r["lat"], r["lon"]), "lat": round(r["lat"], 3), "lon": round(r["lon"], 3),
-            "fir": r["fir"], "side": r["side"], "region": reg[k], "days": int(r["days"]),
-            "observed": int(r["observed_days"]), "hits": int(r["hits_observed"]),
-            "rate": None if r["observed_days"] < 100 else float(r["rate"]),
-            "captures": int(r["victims"]), "first": str(r["first"]), "last": str(r["last"]),
-            "active": active[k]})
+        rows.append(
+            {
+                "id": int(k),
+                "name": describe(r["lat"], r["lon"]),
+                "lat": round(r["lat"], 3),
+                "lon": round(r["lon"], 3),
+                "fir": r["fir"],
+                "side": r["side"],
+                "region": reg[k],
+                "days": int(r["days"]),
+                "observed": int(r["observed_days"]),
+                "hits": int(r["hits_observed"]),
+                "rate": None if r["observed_days"] < 100 else float(r["rate"]),
+                "captures": int(r["victims"]),
+                "first": str(r["first"]),
+                "last": str(r["last"]),
+                "active": active[k],
+            }
+        )
 
     have = set(days)
     lanes = {}
@@ -144,30 +194,52 @@ def main() -> None:
 
     ev["month"] = pd.to_datetime(ev["day"].astype(str)).dt.strftime("%Y-%m")
     months = sorted({d[:7] for d in allday})
-    monthly = {t: ev[ev["type"] == t].groupby("month").size().reindex(months, fill_value=0).tolist()
-               for t in ("jamming", "mixed", "spoofing")}
+    monthly = {
+        t: ev[ev["type"] == t].groupby("month").size().reindex(months, fill_value=0).tolist()
+        for t in ("jamming", "mixed", "spoofing")
+    }
 
     tr = pd.read_parquet(D / "border_trend.parquet")
     trend = json.loads((D / "border_trend_summary.json").read_text())
     n_hit = {k: v.count("3") for k, v in lanes.items()}
     nov = sum(1 for d in set(ph.loc[ph["region"] == "delhi", "day"]) if "2025-10-25" <= d <= "2025-11-15")
-    lull_text = ("Fewer turned up in August and September 2026, but receivers covered too little of the border then "
-                 "to call it a drop.")
+    lull_text = (
+        "Fewer turned up in August and September 2026, but receivers covered too little of the border then "
+        "to call it a drop."
+    )
     else_text = (
         f"Around Delhi and Meerut, false positions appeared on {n_hit['delhi']} days, {nov} of them between late October and "
         f"mid-November 2025. Around Hyderabad they come back for a few days at a time, {n_hit['hyderabad']} in all. In Myanmar "
-        f"they were found on {n_hit['myanmar']} days, but receivers there are too sparse to say what happened on the rest.")
+        f"they were found on {n_hit['myanmar']} days, but receivers there are too sparse to say what happened on the rest."
+    )
     trust = {r["region"]: r for r in json.loads((D / "false_confidence.json").read_text())}
-    trust = {k: {x: trust[k][x] for x in ("aircraft", "positions", "mostly_good", "lo", "hi")} for k in ("delhi", "west", "hyderabad", "myanmar", "all")}
+    trust = {
+        k: {x: trust[k][x] for x in ("aircraft", "positions", "mostly_good", "lo", "hi")}
+        for k in ("delhi", "west", "hyderabad", "myanmar", "all")
+    }
     out = {
-        "start": days[0], "end": days[-1], "days": len(days), "missing": sorted(set(allday) - have),
+        "start": days[0],
+        "end": days[-1],
+        "days": len(days),
+        "missing": sorted(set(allday) - have),
         "flight_hours": int(summary["flight_hours"].sum()),
-        "points": len(ph), "excluded": int(bad.sum()), "point_days": int(ph["day"].nunique()),
+        "points": len(ph),
+        "excluded": int(bad.sum()),
+        "point_days": int(ph["day"].nunique()),
         "by_side": ph["side"].value_counts().to_dict(),
         "events": ev["type"].value_counts().to_dict(),
-        "sites": rows, "lanes": lanes, "months": months, "monthly": monthly,
+        "sites": rows,
+        "lanes": lanes,
+        "months": months,
+        "monthly": monthly,
         "west_box": {"lat": LAT, "lon": LON, "min_ac_hours": MIN_AC_HOURS, "days_tested": int(tr["day"].nunique())},
-        "trend": trend, "trust": trust, "lull_text": lull_text, "else_text": else_text, "view": VIEW, "coast": coastline(), "firs": fir_lines(),
+        "trend": trend,
+        "trust": trust,
+        "lull_text": lull_text,
+        "else_text": else_text,
+        "view": VIEW,
+        "coast": coastline(),
+        "firs": fir_lines(),
         "places": {k: PLACES[k] for k in LABELLED},
     }
     txt = json.dumps(out, separators=(",", ":"), default=lambda x: x.item())
