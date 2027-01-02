@@ -21,7 +21,7 @@ article h2 {
 }
 article p,
 article li {
-  color: #c9d8e2;
+  color: #3a2e55;
   max-width: none;
   margin-bottom: 20px;
 }
@@ -91,9 +91,9 @@ figcaption {
   .hero::before {
     background: linear-gradient(
       0deg,
-      rgba(7, 17, 28, 1) 0,
-      rgba(7, 17, 28, 0.95) 46%,
-      rgba(7, 17, 28, 0) 62%
+      rgba(243, 169, 140, 1) 0,
+      rgba(243, 169, 140, 0.95) 46%,
+      rgba(243, 169, 140, 0) 62%
     );
   }
   .say {

@@ -1,19 +1,19 @@
 :root {
-  color-scheme: dark;
-  --page: #07111c;
-  --surface: #0b1724;
-  --raise: #122334;
-  --ink: #e8f1f6;
-  --ink2: #9db2c1;
-  --line: #1b3043;
-  --axis: #3a5468;
-  --hit: #f04fc4;
-  --india: #2f9be8;
-  --outside: #c79212;
-  --clear: #2c5f80;
-  --unsure: #122231;
-  --before: #8fb6cc;
-  --bar: #7ebee2;
+  color-scheme: light;
+  --page: #f3a98c;
+  --surface: #fff4ea;
+  --raise: #fbd3bd;
+  --ink: #231a3d;
+  --ink2: #4a3d61;
+  --line: #d08a7c;
+  --axis: #7f6d92;
+  --hit: #980a4e;
+  --india: #0a6a62;
+  --outside: #8f4300;
+  --clear: #5f9488;
+  --unsure: #eda894;
+  --before: #6b5a9c;
+  --bar: #4a3c94;
   --sans: "B612", "Segoe UI", system-ui, sans-serif;
   --mono: "B612 Mono", ui-monospace, Consolas, monospace;
   --wide: 1280px;
@@ -28,7 +28,16 @@ html {
 }
 body {
   margin: 0;
-  background: var(--page);
+  /* an evening sky from coral to dusk as the page goes down */
+  background: linear-gradient(
+    180deg,
+    #f3a98c 0,
+    #f3a98c 900px,
+    #f2bd84 2100px,
+    #f0d58e 4000px,
+    #a9d2b4 6500px,
+    #b3b6e4 100%
+  );
   color: var(--ink);
   font: 16px/1.65 var(--sans);
   overflow-x: clip;
@@ -137,11 +146,11 @@ section {
   background:
     linear-gradient(
       90deg,
-      rgba(7, 17, 28, 0.94) 0,
-      rgba(7, 17, 28, 0.72) 30%,
-      rgba(7, 17, 28, 0) 56%
+      rgba(243, 169, 140, 0.94) 0,
+      rgba(243, 169, 140, 0.72) 30%,
+      rgba(243, 169, 140, 0) 56%
     ),
-    linear-gradient(0deg, rgba(7, 17, 28, 0.9) 0, rgba(7, 17, 28, 0) 24%);
+    linear-gradient(0deg, rgba(243, 169, 140, 0.9) 0, rgba(243, 169, 140, 0) 24%);
 }
 .bar {
   position: absolute;
@@ -181,7 +190,7 @@ section {
 .say p {
   margin-top: 24px;
   font-size: 1.08rem;
-  color: #c9d8e2;
+  color: #3a2e55;
   max-width: 46ch;
 }
 .say .seg {

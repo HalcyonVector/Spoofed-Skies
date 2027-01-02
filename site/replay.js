@@ -20,8 +20,8 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
       hero = $("#hero"),
       seek = $("#seek"),
       play = $("#play");
-    const CYAN = "126,190,226",
-      PINK = "240,79,196",
+    const TRACK = "66,52,140",
+      FALSE_FIX = "152,10,78",
       DEG = 111.2;
     const TRAIL = 900,
       LINK = 2700,
@@ -142,14 +142,14 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
       base.height = sky.height;
       const c = base.getContext("2d");
       c.setTransform(d, 0, 0, d, 0, 0);
-      c.strokeStyle = "rgba(157,178,193,.42)";
+      c.strokeStyle = "rgba(74,61,97,.42)";
       c.lineWidth = 1;
       c.setLineDash([7, 5]);
       c.beginPath();
       for (const l of R.boundary) l.forEach(([a, o], i) => c[i ? "lineTo" : "moveTo"](X(o), Y(a)));
       c.stroke();
       c.setLineDash([]);
-      c.strokeStyle = `rgba(${CYAN},${tracks.length > 250 ? 0.2 : 0.3})`;
+      c.strokeStyle = `rgba(${TRACK},${tracks.length > 250 ? 0.2 : 0.3})`;
       c.lineWidth = 0.8;
       for (const { p } of tracks) {
         c.beginPath();
@@ -174,7 +174,7 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
       s.width = sw * d;
       s.height = sh * d;
       g.scale(d, d);
-      g.fillStyle = `rgba(${PINK},.75)`;
+      g.fillStyle = `rgba(${FALSE_FIX},.75)`;
       bins.forEach((v, i) => {
         const q = (v / m) * (sh - 2);
         g.fillRect(i * bw, sh - q, Math.max(1, bw - 0.6), q);
@@ -189,7 +189,7 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
         c.restore();
         loopT = -1;
       }
-      c.strokeStyle = `rgba(${PINK},.5)`;
+      c.strokeStyle = `rgba(${FALSE_FIX},.5)`;
       c.lineWidth = 1.2;
       c.beginPath();
       for (const { p, first } of tracks)
@@ -217,11 +217,11 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
       ctx.fillStyle = c;
       ctx.fill();
     };
-    const label = (s, x, y, c = "#9db2c1", a = "left") => {
+    const label = (s, x, y, c = "#4a3d61", a = "left") => {
       ctx.textAlign = a;
       ctx.font = `${phone ? 11 : 13}px B612, sans-serif`;
       ctx.lineWidth = 4;
-      ctx.strokeStyle = "#07111c";
+      ctx.strokeStyle = "#f3a98c";
       ctx.lineJoin = "round";
       ctx.strokeText(s, x, y);
       ctx.fillStyle = c;
@@ -229,7 +229,7 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
     };
 
     function frame(T) {
-      ctx.fillStyle = "#07111c";
+      ctx.fillStyle = "#f3a98c";
       ctx.fillRect(0, 0, w, h);
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -267,7 +267,7 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
         for (let j = i; j >= 0 && p[j].t > T - TRAIL; j--) {
           const a = p[j];
           if (!a.f && !b.f && ok) {
-            ctx.strokeStyle = `rgba(${CYAN},${(0.85 * (1 - (T - b.t) / TRAIL)).toFixed(2)})`;
+            ctx.strokeStyle = `rgba(${TRACK},${(0.85 * (1 - (T - b.t) / TRAIL)).toFixed(2)})`;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(X(a.lon), Y(a.lat));
@@ -286,23 +286,23 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
             ay = Y(q.a.lat),
             bx = X(q.b.lon),
             by = Y(q.b.lat);
-          ctx.strokeStyle = `rgba(${PINK},${(0.8 * fade).toFixed(2)})`;
+          ctx.strokeStyle = `rgba(${FALSE_FIX},${(0.8 * fade).toFixed(2)})`;
           ctx.lineWidth = 1.3;
           ctx.beginPath();
           ctx.moveTo(ax, ay);
           ctx.lineTo(ax + (bx - ax) * e, ay + (by - ay) * e);
           ctx.stroke();
-          dot(ax, ay, 2.5, `rgba(${CYAN},${fade.toFixed(2)})`);
+          dot(ax, ay, 2.5, `rgba(${TRACK},${fade.toFixed(2)})`);
         }
         if (live) {
           if (hx.f) {
             on++;
             heads.push(hx);
-          } else dot(X(hx.lon), Y(hx.lat), 2.4, "#d9effb");
+          } else dot(X(hx.lon), Y(hx.lat), 2.4, "#231a3d");
         }
       }
       // the false point
-      ctx.strokeStyle = `rgba(${PINK},.35)`;
+      ctx.strokeStyle = `rgba(${FALSE_FIX},.35)`;
       ctx.lineWidth = 1;
       const a = Math.atan2(lens.y - py, lens.x - px),
         dist = Math.hypot(lens.x - px, lens.y - py),
@@ -317,9 +317,9 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
       }
       ctx.beginPath();
       ctx.arc(px, py, sr, 0, 7);
-      ctx.strokeStyle = `rgba(${PINK},.9)`;
+      ctx.strokeStyle = `rgba(${FALSE_FIX},.9)`;
       ctx.stroke();
-      dot(px, py, 2 + Math.min(4, on), `rgba(${PINK},${on ? 0.95 : 0.4})`);
+      dot(px, py, 2 + Math.min(4, on), `rgba(${FALSE_FIX},${on ? 0.95 : 0.4})`);
       // places
       const taken = [],
         near = ([n]) => (R.where.endsWith(n) ? 2 : n === "Delhi" ? 1 : 0);
@@ -332,34 +332,34 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
         if (taken.some(([a, b]) => Math.abs(a - x) < (phone ? 62 : 95) && Math.abs(b - y) < 30))
           continue;
         taken.push([x, y]);
-        ctx.strokeStyle = "#9db2c1";
+        ctx.strokeStyle = "#4a3d61";
         ctx.lineWidth = 1;
         ctx.strokeRect(x - 2.5, y - 2.5, 5, 5);
-        label(n, x + (x > px ? 9 : -9), y + 16, "#c9d8e2", x > px ? "left" : "right");
+        label(n, x + (x > px ? 9 : -9), y + 16, "#3a2e55", x > px ? "left" : "right");
       }
       // the lens
       ctx.save();
       ctx.beginPath();
       ctx.arc(lens.x, lens.y, lens.r, 0, 7);
-      ctx.fillStyle = "rgba(7,17,28,.93)";
+      ctx.fillStyle = "rgba(243,169,140,.93)";
       ctx.fill();
       ctx.clip();
       ctx.drawImage(loops, lens.x - lens.r, lens.y - lens.r, lens.r * 2, lens.r * 2);
       for (const q of heads) {
-        dot(LX(q.lon), LY(q.lat), phone ? 3 : 4.5, "#fff");
-        dot(LX(q.lon), LY(q.lat), phone ? 2 : 3, `rgb(${PINK})`);
+        dot(LX(q.lon), LY(q.lat), phone ? 3 : 4.5, "#231a3d");
+        dot(LX(q.lon), LY(q.lat), phone ? 2 : 3, `rgb(${FALSE_FIX})`);
       }
       ctx.restore();
       ctx.beginPath();
       ctx.arc(lens.x, lens.y, lens.r, 0, 7);
-      ctx.strokeStyle = `rgba(${PINK},.9)`;
+      ctx.strokeStyle = `rgba(${FALSE_FIX},.9)`;
       ctx.lineWidth = 1.5;
       ctx.stroke();
       const unit = [5, 2, 1, 0.5, 0.2, 0.1].find((v) => v <= R.radius_km * 0.8) || 0.1,
         km = (unit / DEG) * lens.k;
       if (!phone) {
-        label("The false paths, enlarged", lens.x, lens.y + lens.r + 24, "#e8f1f6", "center");
-        ctx.strokeStyle = "#9db2c1";
+        label("The false paths, enlarged", lens.x, lens.y + lens.r + 24, "#231a3d", "center");
+        ctx.strokeStyle = "#4a3d61";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(lens.x - km / 2, lens.y + lens.r + 40);
@@ -369,10 +369,10 @@ Promise.all([get("replay-latest.json").catch(() => null), get("replay.json")])
           unit < 1 ? `${unit * 1000} m` : `${unit} km`,
           lens.x,
           lens.y + lens.r + 58,
-          "#9db2c1",
+          "#4a3d61",
           "center",
         );
-      } else label("False paths, enlarged", lens.x, lens.y + lens.r + 17, "#e8f1f6", "center");
+      } else label("False paths, enlarged", lens.x, lens.y + lens.r + 17, "#231a3d", "center");
 
       const m =
         (Number(R.start_utc.slice(0, 2)) * 60 +

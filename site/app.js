@@ -283,7 +283,7 @@
               cy: y,
               r: 9,
               fill: j ? "var(--hit)" : "var(--before)",
-              stroke: "var(--page)",
+              stroke: "var(--surface)",
               "stroke-width": 2,
             }),
           );
@@ -374,7 +374,6 @@
               x: 0,
               y: y - 18,
               class: "strong head",
-              style: "paint-order:stroke;stroke:var(--page);stroke-width:6px",
             },
             n,
           ),
@@ -394,7 +393,7 @@
             cy: y,
             r: 8,
             fill: "var(--hit)",
-            stroke: "var(--page)",
+            stroke: "var(--surface)",
             "stroke-width": 2,
           }),
         );
@@ -575,12 +574,12 @@
       lines.push(p);
       map.append(p);
     };
-    for (const c of D.coast) line(path(c), "#9db2c1", 1, 0.55);
+    for (const c of D.coast) line(path(c), "#4a3d61", 1, 0.55);
     for (const f of D.firs)
       for (const r of f.rings)
         line(
           path(r) + "Z",
-          f.india ? "#9db2c1" : "#3a5468",
+          f.india ? "#4a3d61" : "#7f6d92",
           f.india ? 1 : 0.7,
           f.india ? 0.75 : 0.8,
         );
@@ -829,7 +828,7 @@
         );
       }
       s.append(
-        el("path", { d: p.off.join(""), fill: "#1b3043" }),
+        el("path", { d: p.off.join(""), fill: "#d08a7c" }),
         el("path", { d: p.on.join(""), fill: SIDES[x.side][1] }),
       );
       box.append(
@@ -837,7 +836,7 @@
         html(
           "p",
           "cap",
-          `First seen ${nice(x.first)}, last seen ${nice(x.last)}. Each block is a day and bright ones were active. The rest may be quiet or simply not covered.`,
+          `First seen ${nice(x.first)}, last seen ${nice(x.last)}. Each block is a day and dark ones were active. The rest may be quiet or simply not covered.`,
         ),
       );
       if (x.rate === null)

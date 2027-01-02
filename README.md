@@ -10,7 +10,7 @@ Built with Python, DuckDB, pandas and scikit-learn on open ADS-B data from adsb.
 
 **Dataset:** [India GNSS Spoofing and Jamming from ADS-B on Kaggle](https://www.kaggle.com/datasets/halcyonvector/india-gnss-spoofing-ads-b), with a [starter notebook](https://www.kaggle.com/code/halcyonvector/getting-started-false-gps-positions-around-india). It is extended monthly, so it runs past the study period described here.
 
-![The opening replay of 12 December 2026: real tracks over Punjab in blue, pink lines joining aircraft to one false point west of Ludhiana, and the small ring they all appeared to fly enlarged on the right](docs/screenshots/replay.png)
+![The opening replay of 12 December 2026: real tracks over Punjab in purple, magenta lines joining aircraft to one false point west of Ludhiana, and the small ring they all appeared to fly enlarged on the right](docs/screenshots/replay.png)
 
 ![Map of 95 recurring false positions over three years of real air traffic, with the daily history of the place 20 km north of Gurdaspur](docs/screenshots/atlas-map.png)
 
@@ -66,7 +66,7 @@ Problems found in the data, and what changed:
 
 ### Map
 
-- 95 recurring false positions over a backdrop made only from real flights, so the dark areas show where receivers heard little or nothing.
+- 95 recurring false positions over a backdrop made only from real flights, so the bare areas show where receivers heard little or nothing.
 - Views for the western border, Delhi and Myanmar, with zoom, drag and a month-by-month slider that plays.
 - Select a place for its active days, coverage-adjusted rate and day-by-day history.
 
